@@ -400,7 +400,7 @@ def populate_dataset(dataset,size,simulation_parameters):
 
                         evaluation = evaluate_insight(
                             simulation_parameters=simulation_parameters,
-                            neighbors_action=action_transformed,
+                            neighbors_action=action,
                             neighbors_context=neighbors_context,
                             own_context=own_context,
                             direction=direction
@@ -421,7 +421,7 @@ def populate_dataset(dataset,size,simulation_parameters):
                                 list(neighbors_context)
                                 + list(malicious_action_transformed)
                                 + list(own_context)
-                                + [direction]
+                                + one_hot_encode(direction)
                             ),
                             "output": 0
                         } )
