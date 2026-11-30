@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Network Simulation Dashboard</title>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: #121a2b;
+      --panel-2: #172238;
+      --border: #29364d;
+      --text: #e8eef8;
+      --muted: #91a0b8;
+      --accent: #6ea8fe;
+      --green: #28e08b;
+      --red: #ff5268;
+      --yellow: #f5c451;
+      --shadow: 0 16px 40px rgba(0,0,0,.24);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 15% 0%, #172443 0, var(--bg) 42%);
+      color: var(--text);
+      font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, select { font: inherit; }
+    button {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 15px;
+      color: var(--text);
+      background: #202d45;
+      cursor: pointer;
+      transition: .18s ease;
+      font-weight: 650;
+    }
+    button:hover:not(:disabled) { transform: translateY(-1px); border-color: #5273a5; }
+    button:disabled { opacity: .42; cursor: not-allowed; }
+    button.primary { background: linear-gradient(135deg, #397de0, #2760b8); border-color: #4b8ce9; }
+    button.danger { background: #512334; border-color: #8c3d54; }
+    button.attack { background: #583d19; border-color: #a8792b; color: #ffe3a3; }
+    button.small { padding: 7px 10px; font-size: 12px; }
+
+    .app { width: min(1500px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 42px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:22px; }
+    .brand { display:flex; align-items:center; gap:13px; }
+    .brand-mark {
+      width:42px; height:42px; display:grid; place-items:center; border-radius:13px;
+      background:linear-gradient(145deg,#347ce0,#1d3f76); box-shadow:0 8px 24px #1c5cb044;
+      font-size:20px;
+    }
+    h1 { font-size:21px; margin:0; letter-spacing:-.4px; }
+    .subtitle { color:var(--muted); font-size:12px; margin-top:2px; }
+    .connection { display:flex; align-items:center; gap:9px; color:var(--muted); font-size:12px; }
+    .connection-dot { width:9px; height:9px; border-radius:50%; background:var(--yellow); box-shadow:0 0 10px currentColor; }
+    .connection-dot.online { background:var(--green); color:var(--green); }
+    .connection-dot.offline { background:var(--red); color:var(--red); }
+
+    .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; margin-bottom:18px; }
+    .stat, .panel { background:linear-gradient(160deg,rgba(23,34,56,.96),rgba(17,26,43,.98)); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); }
+    .stat { padding:15px 17px; }
+    .stat-label { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.09em; }
+    .stat-value { font-size:22px; font-weight:750; margin-top:4px; overflow-wrap:anywhere; }
+    .main-grid { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(310px,.85fr); gap:17px; align-items:start; }
+    .panel { padding:19px; margin-bottom:17px; }
+    .panel-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:15px; }
+    h2 { font-size:16px; margin:0; }
+    h3 { font-size:13px; margin:0; }
+    .muted, .help { color:var(--muted); }
+    .help { font-size:12px; margin:5px 0 0; }
+    .tag { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); border-radius:999px; padding:4px 9px; color:var(--muted); font-size:11px; white-space:nowrap; }
+    .empty { padding:32px 18px; text-align:center; color:var(--muted); border:1px dashed #3a4962; border-radius:12px; }
+
+    .legend { display:flex; flex-wrap:wrap; gap:9px 15px; padding:12px 13px; background:#0d1627; border:1px solid var(--border); border-radius:12px; margin-bottom:14px; }
+    .legend-item { display:flex; align-items:center; gap:7px; color:#c3cee0; font-size:11px; }
+    .legend-dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
+    .legend-dot.green { background:var(--green); box-shadow:0 0 9px var(--green); }
+    .legend-dot.red { background:var(--red); box-shadow:0 0 9px var(--red); }
+    .legend-dot.off { background:#66748a; }
+
+    .node-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .node-card { min-width:0; border:1px solid #2b3a54; border-radius:13px; padding:14px; background:linear-gradient(145deg,#18253c,#111b2d); }
+    .node-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+    .node-name { font-weight:750; font-size:14px; overflow-wrap:anywhere; }
+    .node-id { color:var(--muted); font-size:11px; margin-top:2px; overflow-wrap:anywhere; }
+    .goal-line { color:#b6c4d9; font-size:11px; margin:10px 0 12px; overflow-wrap:anywhere; }
+    .field-label { display:block; color:var(--muted); font-size:11px; margin:10px 0 5px; }
+    select {
+      width:100%; min-width:0; padding:9px 10px; border:1px solid #3a4b67; border-radius:9px;
+      color:var(--text); background:#0d1728; outline:none;
+    }
+    select:focus { border-color:var(--accent); box-shadow:0 0 0 2px #6ea8fe22; }
+    select:disabled { opacity:.48; cursor:not-allowed; }
+    .led-wrap { display:flex; align-items:center; gap:9px; margin-top:12px; padding-top:10px; border-top:1px solid #293750; color:var(--muted); font-size:11px; }
+    .led { width:12px; height:12px; border-radius:50%; background:#536176; box-shadow:0 0 0 3px #53617620; transition:background .2s, box-shadow .2s; flex:none; }
+    .led.green { background:var(--green); box-shadow:0 0 7px 3px #28e08b88, 0 0 18px 5px #28e08b44; animation:pulse 1.8s infinite; }
+    .led.red { background:var(--red); box-shadow:0 0 7px 3px #ff526888, 0 0 18px 5px #ff526844; animation:pulse 1.4s infinite; }
+    @keyframes pulse { 0%,100% { filter:brightness(.9); } 50% { filter:brightness(1.35); } }
+    .attack-row { margin-top:10px; padding:10px; background:#101a2b; border:1px solid #30405a; border-radius:10px; }
+    .attack-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px; }
+    .attack-status { color:var(--yellow); font-size:11px; margin-top:7px; }
+    .attack-status.done { color:var(--green); }
+
+    .control-row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+    .choice { display:flex; gap:13px; align-items:center; flex-wrap:wrap; }
+    .choice label { display:flex; align-items:center; gap:6px; cursor:pointer; color:#d5deed; }
+    input[type=radio] { accent-color:var(--accent); }
+    .log-list { list-style:none; margin:0; padding:0; max-height:430px; overflow:auto; }
+    .log-list li { padding:9px 0; border-bottom:1px solid #26344b; font-size:12px; overflow-wrap:anywhere; }
+    .log-time { color:#73839d; font-variant-numeric:tabular-nums; margin-right:8px; }
+    .log-error { color:#ff8797; } .log-success { color:#75e8b1; } .log-warn { color:#f2cb75; }
+    .log-empty { color:var(--muted); padding:14px 0; font-size:12px; }
+    .simulation-state { margin-top:12px; color:var(--muted); font-size:12px; }
+    .simulation-state.active { color:var(--green); }
+    .footer-note { color:#71819a; font-size:11px; margin-top:12px; }
+
+    @media (max-width: 1000px) { .main-grid { grid-template-columns:1fr; } }
+    @media (max-width: 700px) {
+      .app { width:min(100% - 22px, 600px); padding-top:18px; }
+      header { align-items:flex-start; flex-direction:column; }
+      .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .node-list { grid-template-columns:1fr; }
+      .panel { padding:15px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="brand-mark">⌘</div>
+      <div>
+        <h1>Network Simulation</h1>
+        <div class="subtitle">Topology monitoring &amp; long simulation control</div>
+      </div>
+    </div>
+    <div class="connection">
+      <span id="connectionDot" class="connection-dot"></span>
+      <span id="connectionText">Connessione in corso…</span>
+    </div>
+  </header>
+
+  <section class="stats">
+    <div class="stat"><div class="stat-label">Network</div><div class="stat-value" id="networkName">—</div></div>
+    <div class="stat"><div class="stat-label">Network ID</div><div class="stat-value" id="networkId">—</div></div>
+    <div class="stat"><div class="stat-label">Nodes</div><div class="stat-value" id="nodeCount">0</div></div>
+    <div class="stat"><div class="stat-label">Goals</div><div class="stat-value" id="goalCount">0</div></div>
+  </section>
+
+  <div class="main-grid">
+    <main>
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Topology nodes</h2>
+            <p class="help">Stato e classificazione dei nodi ricevuti dal backend.</p>
+          </div>
+          <span class="tag" id="topologyStatus">In attesa della topologia</span>
+        </div>
+
+        <div class="legend">
+          <span class="legend-item"><i class="legend-dot off"></i> LED spento: simulazione ferma</span>
+          <span class="legend-item"><i class="legend-dot green"></i> LED verde: nodo in simulazione</span>
+          <span class="legend-item"><i class="legend-dot red"></i> LED rosso: identificato come malevolo</span>
+          <span class="legend-item">Natura: inerte / benevolo / malevolo</span>
+        </div>
+        <p class="help" style="margin:0 0 13px">
+          I menu Natura si attivano dopo Start. Under Attack è disponibile solo per i nodi benevoli.
+          Dopo l'invio dell'attacco, la scelta per quel nodo viene bloccata fino al successivo avvio.
+        </p>
+        <div id="nodeList" class="empty">In attesa di <code>topology_updated</code>…</div>
+      </section>
+    </main>
+
+    <aside>
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Long Simulation</h2>
+            <p class="help">Avvia o interrompi la simulazione della rete.</p>
+          </div>
+          <span class="tag" id="simulationBadge">Non attiva</span>
+        </div>
+
+        <div style="margin-bottom:15px">
+          <span class="field-label" style="margin-top:0">Load Knowledge</span>
+          <div class="choice">
+            <label><input type="radio" name="loadKnowledge" value="false" checked> No</label>
+            <label><input type="radio" name="loadKnowledge" value="true"> Sì</label>
+          </div>
+          <p class="help">L'opzione è modificabile prima dello Start e bloccata durante la simulazione.</p>
+        </div>
+
+        <div class="control-row">
+          <button id="startLong" class="primary" disabled>Start Long Simulation</button>
+          <button id="stopLong" class="danger" disabled>Stop Simulation</button>
+        </div>
+        <div id="simulationState" class="simulation-state">In attesa della topologia e della connessione.</div>
+        <p class="footer-note">Lo Stop invia l'evento <code>end</code>, interrompe gli aggiornamenti della sessione e resetta gli stati visuali dei nodi.</p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Event Log</h2>
+            <p class="help">Richieste Socket.IO, conferme ed eventi ricevuti.</p>
+          </div>
+          <button id="clearLogs" class="small">Pulisci</button>
+        </div>
+        <ul id="logList" class="log-list"><li class="log-empty">Nessun evento registrato.</li></ul>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // Nomi evento e struttura dei payload sono centralizzati qui per facilitarne l'adattamento al backend.
+  const EVENTS = {
+    topology: "topology_updated",
+    start: "start_long_simulation",
+    stop: "stop_long_simulation",
+    benevolent: "set_benevolent",
+    malicious: "set_malicious",
+    inert: "set_inert",
+    attack: "set_under_attack",
+    identified: "identified_malicious"
+  };
+
+  const $ = id => document.getElementById(id);
+  const socket = typeof io === "function" ? io() : null;
+  const state = {
+    connected: false,
+    topologyLoaded: false,
+    running: false,
+    nodes: [],
+    networkGoals: [],
+    networkName: "—",
+    networkId: "—",
+    nodeStates: new Map(),
+    session: 0
+  };
+
+  function log(message, type = "") {
+    const list = $("logList");
+    const empty = list.querySelector(".log-empty");
+    if (empty) empty.remove();
+    const item = document.createElement("li");
+    const time = new Date().toLocaleTimeString("it-IT", { hour12: false });
+    const stamp = document.createElement("span");
+    stamp.className = "log-time";
+    stamp.textContent = `[${time}]`;
+    const content = document.createElement("span");
+    content.className = type ? `log-${type}` : "";
+    content.textContent = message;
+    item.append(stamp, content);
+    list.prepend(item);
+    while (list.children.length > 200) list.lastElementChild.remove();
+  }
+
+  function setConnection(connected, message) {
+    state.connected = connected;
+    $("connectionText").textContent = message;
+    $("connectionDot").className = `connection-dot ${connected ? "online" : "offline"}`;
+    updateControls();
+  }
+
+  function emitAck(eventName, payload, description, onSuccess) {
+    log(`${description}: richiesta inviata.`);
+    if (!socket || !state.connected) {
+      log(`${description}: Socket.IO non connesso.`, "error");
+      return;
+    }
+    let settled = false;
+    const timeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      log(`${description}: timeout, nessuna conferma ricevuta.`, "error");
+    }, 15000);
+
+    // Si usa l'ack se il backend lo supporta; altrimenti il timeout segnala che manca la conferma.
+    socket.timeout(15000).emit(eventName, payload, (err, response) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      if (err) {
+        log(`${description}: errore/timeout Socket.IO.`, "error");
+        return;
+      }
+      if (response && response.ok === false) {
+        log(`${description}: backend ha rifiutato la richiesta${response.message ? ` (${response.message})` : ""}.`, "error");
+        return;
+      }
+      log(`${description}: confermata dal backend.`, "success");
+      if (typeof onSuccess === "function") onSuccess(response);
+    });
+  }
+
+  function normalizeGoals(node) {
+    const goals = node.node_goals ?? node.goals ?? node.goal_ids ?? [];
+    if (!Array.isArray(goals)) return [goals];
+    return goals.map(goal => {
+      if (goal && typeof goal === "object") return goal.id ?? goal.goal_id ?? goal.name ?? JSON.stringify(goal);
+      return goal;
+    });
+  }
+
+  function normalizeNode(raw, index) {
+    const id = raw.id ?? raw.node_id ?? raw.nodeId ?? index;
+    return {
+      id: String(id),
+      name: String(raw.name ?? raw.node_name ?? raw.label ?? `Node ${id}`),
+      goals: normalizeGoals(raw)
+    };
+  }
+
+  function applyTopology(data) {
+    if (!data || typeof data !== "object") return;
+    const rawNodes = Array.isArray(data.nodes) ? data.nodes : (Array.isArray(data.topology?.nodes) ? data.topology.nodes : []);
+    const previous = state.nodeStates;
+    state.nodes = rawNodes.map(normalizeNode);
+    state.nodeStates = new Map();
+
+    state.nodes.forEach(node => {
+      const old = previous.get(node.id);
+      state.nodeStates.set(node.id, {
+        nature: old?.nature ?? "inerte",
+        led: old?.led ?? "off",
+        underAttackSent: old?.underAttackSent ?? false,
+        underAttackChoice: old?.underAttackChoice ?? "false"
+      });
+    });
+
+    state.networkName = data.network_name ?? data.name ?? data.topology?.name ?? "—";
+    state.networkId = data.network_id ?? data.id ?? data.topology?.id ?? "—";
+    state.networkGoals = Array.isArray(data.network_goals) ? data.network_goals : [];
+    state.topologyLoaded = true;
+    updateSummary();
+    renderNodes();
+    updateControls();
+    $("topologyStatus").textContent = `${state.nodes.length} nodi caricati`;
+    log(`Topologia aggiornata: ${state.nodes.length} nodi ricevuti.`, "success");
+  }
+
+  function updateSummary() {
+    $("networkName").textContent = state.networkName;
+    $("networkId").textContent = state.networkId;
+    $("nodeCount").textContent = state.nodes.length;
+    const goalIds = new Set(state.networkGoals.map(goal => String(goal?.id ?? goal?.goal_id ?? goal)));
+    state.nodes.forEach(node => node.goals.forEach(goal => goalIds.add(String(goal))));
+    $("goalCount").textContent = goalIds.size;
+  }
+
+  function renderNodes() {
+    const root = $("nodeList");
+    if (!state.nodes.length) {
+      root.className = "empty";
+      root.textContent = "La topologia è stata ricevuta, ma non contiene nodi.";
+      return;
+    }
+    root.className = "node-list";
+    root.replaceChildren();
+
+    state.nodes.forEach(node => {
+      const current = state.nodeStates.get(node.id);
+      const card = document.createElement("article");
+      card.className = "node-card";
+      card.dataset.nodeId = node.id;
+
+      const top = document.createElement("div");
+      top.className = "node-top";
+      const identity = document.createElement("div");
+      const name = document.createElement("div");
+      name.className = "node-name";
+      name.textContent = node.name;
+      const id = document.createElement("div");
+      id.className = "node-id";
+      id.textContent = `Node ID: ${node.id}`;
+      identity.append(name, id);
+      const natureTag = document.createElement("span");
+      natureTag.className = "tag";
+      natureTag.textContent = current.nature;
+      top.append(identity, natureTag);
+
+      const goals = document.createElement("div");
+      goals.className = "goal-line";
+      goals.textContent = `Goal ID: ${node.goals.length ? node.goals.join(", ") : "—"}`;
+
+      const natureLabel = document.createElement("label");
+      natureLabel.className = "field-label";
+      natureLabel.textContent = "Natura del nodo";
+      const natureSelect = document.createElement("select");
+      natureSelect.className = "nature-select";
+      natureSelect.dataset.nodeId = node.id;
+      ["inerte", "benevolo", "malevolo"].forEach(value => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value[0].toUpperCase() + value.slice(1);
+        natureSelect.append(option);
+      });
+      natureSelect.value = current.nature;
+      natureSelect.disabled = !state.running;
+      natureSelect.addEventListener("change", () => changeNature(node.id, natureSelect.value));
+
+      const ledWrap = document.createElement("div");
+      ledWrap.className = "led-wrap";
+      const led = document.createElement("span");
+      led.className = `led ${current.led === "off" ? "" : current.led}`;
+      led.dataset.ledNode = node.id;
+      const ledText = document.createElement("span");
+      ledText.textContent = current.led === "off" ? "Simulazione non attiva" : current.led === "red" ? "Identificato come malevolo" : "Nodo in simulazione";
+      ledWrap.append(led, ledText);
+
+      const attackArea = document.createElement("div");
+      attackArea.className = "attack-area";
+      if (current.nature === "benevolo") {
+        const box = document.createElement("div");
+        box.className = "attack-row";
+        const attackLabel = document.createElement("label");
+        attackLabel.className = "field-label";
+        attackLabel.style.marginTop = "0";
+        attackLabel.textContent = "Under Attack";
+        const controls = document.createElement("div");
+        controls.className = "attack-controls";
+        const select = document.createElement("select");
+        select.className = "attack-select";
+        select.dataset.nodeId = node.id;
+        [["false", "No"], ["true", "Sì"]].forEach(([value, label]) => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          select.append(option);
+        });
+        select.value = current.underAttackChoice;
+        select.disabled = !state.running || current.underAttackSent;
+        select.addEventListener("change", () => {
+          const nodeState = state.nodeStates.get(node.id);
+          nodeState.underAttackChoice = select.value;
+          renderNodes();
+        });
+        const send = document.createElement("button");
+        send.className = "attack small";
+        send.textContent = "Invia attacco";
+        send.disabled = !state.running || current.underAttackSent || current.underAttackChoice !== "true";
+        send.addEventListener("click", () => sendAttack(node.id));
+        controls.append(select, send);
+        const status = document.createElement("div");
+        status.className = `attack-status ${current.underAttackSent ? "done" : ""}`;
+        status.textContent = current.underAttackSent ? "Attacco inviato: selezione bloccata." : "Seleziona Sì e invia l'attacco per questo nodo.";
+        box.append(attackLabel, controls, status);
+        attackArea.append(box);
+      }
+
+      card.append(top, goals, natureLabel, natureSelect, ledWrap, attackArea);
+      root.append(card);
+    });
+  }
+
+  function changeNature(nodeId, newNature) {
+    if (!state.running) return;
+    const current = state.nodeStates.get(nodeId);
+    if (!current || !["inerte", "benevolo", "malevolo"].includes(newNature)) return;
+    const eventName = newNature === "benevolo" ? EVENTS.benevolent : newNature === "malevolo" ? EVENTS.malicious : EVENTS.inert;
+    const previousNature = current.nature;
+    current.nature = newNature;
+    if (newNature !== "benevolo") {
+      current.underAttackChoice = "false";
+      current.underAttackSent = false;
+    }
+    renderNodes();
+    emitAck(eventName, { node_id: nodeId }, `Nodo ${nodeId}: richiesta natura "${newNature}"`, () => {
+      log(`Nodo ${nodeId}: natura "${newNature}" applicata.`, "success");
+    });
+    // Lo stato scelto resta visibile; il log segnala l'eventuale mancata conferma del backend.
+    if (!socket || !state.connected) current.nature = previousNature;
+  }
+
+  function sendAttack(nodeId) {
+    const current = state.nodeStates.get(nodeId);
+    if (!state.running || !current || current.nature !== "benevolo" ||
+        current.underAttackSent || current.underAttackChoice !== "true") return;
+    current.underAttackSent = true;
+    renderNodes();
+    emitAck(EVENTS.attack, { node_id: nodeId }, `Nodo ${nodeId}: richiesta set_under_attack`, () => {
+      log(`Nodo ${nodeId}: registrato sotto attacco.`, "success");
+    });
+  }
+
+  function updateControls() {
+    const canStart = state.connected && state.topologyLoaded && !state.running;
+    $("startLong").disabled = !canStart;
+    $("stopLong").disabled = !state.connected || !state.running;
+    document.querySelectorAll('input[name="loadKnowledge"]').forEach(input => {
+      input.disabled = state.running;
+    });
+    $("simulationBadge").textContent = state.running ? "Attiva" : "Non attiva";
+    $("simulationState").textContent = state.running
+      ? "Simulazione attiva: puoi modificare la natura dei nodi."
+      : state.topologyLoaded ? "Simulazione ferma: avvia per abilitare i controlli dei nodi." : "In attesa della topologia e della connessione.";
+    $("simulationState").className = `simulation-state ${state.running ? "active" : ""}`;
+    document.querySelectorAll(".nature-select").forEach(select => select.disabled = !state.running);
+    document.querySelectorAll(".attack-select").forEach(select => {
+      const nodeState = state.nodeStates.get(select.dataset.nodeId);
+      select.disabled = !state.running || !!nodeState?.underAttackSent;
+    });
+    document.querySelectorAll(".attack").forEach(button => {
+      const nodeState = state.nodeStates.get(button.closest("[data-node-id]")?.dataset.nodeId);
+      button.disabled = !state.running || !nodeState || nodeState.underAttackSent || nodeState.underAttackChoice !== "true";
+    });
+  }
+
+  function startSimulation() {
+    if (!state.connected || !state.topologyLoaded || state.running) return;
+    const loadKnowledge = document.querySelector('input[name="loadKnowledge"]:checked')?.value === "true";
+    const nextSession = state.session + 1;
+    emitAck(EVENTS.start, { load_knowledge: loadKnowledge }, "Avvio Long Simulation", () => {
+      state.session = nextSession;
+      state.running = true;
+      state.nodes.forEach(node => state.nodeStates.set(node.id, {
+        nature: "inerte", led: "green", underAttackSent: false, underAttackChoice: "false"
+      }));
+      renderNodes();
+      updateControls();
+      log(`Load Knowledge: ${loadKnowledge ? "Sì" : "No"}.`, "success");
+    });
+  }
+
+  function stopSimulation() {
+    if (!state.connected || !state.running) return;
+    const stoppedSession = state.session;
+    emitAck(EVENTS.stop, {}, "Arresto Long Simulation", () => {
+      // Invalida gli eventi della sessione terminata e riporta i controlli allo stato iniziale.
+      if (state.session !== stoppedSession) return;
+      state.running = false;
+      state.nodes.forEach(node => state.nodeStates.set(node.id, {
+        nature: "inerte", led: "off", underAttackSent: false, underAttackChoice: "false"
+      }));
+      renderNodes();
+      updateControls();
+      log("Sessione terminata: stati dei nodi e LED resettati.", "success");
+    });
+  }
+
+  $("startLong").addEventListener("click", startSimulation);
+  $("stopLong").addEventListener("click", stopSimulation);
+  $("clearLogs").addEventListener("click", () => {
+    $("logList").replaceChildren();
+    const item = document.createElement("li");
+    item.className = "log-empty";
+    item.textContent = "Nessun evento registrato.";
+    $("logList").append(item);
+  });
+
+  if (!socket) {
+    setConnection(false, "Socket.IO non disponibile");
+    log("Libreria Socket.IO non caricata.", "error");
+    return;
+  }
+
+  socket.on("server_log", data => {
+    const message = data?.message ?? "Messaggio ricevuto";
+    const level = data?.level ?? "info";
+
+    log(`[BACKEND] ${message}`, level);
+  });
+
+  socket.on("connect", () => {
+    setConnection(true, `Connesso · ${socket.id}`);
+    log("Connessione Socket.IO stabilita.", "success");
+  });
+  socket.on("disconnect", reason => {
+    setConnection(false, "Disconnesso");
+    log(`Connessione Socket.IO interrotta (${reason}).`, "warn");
+  });
+  socket.on("connect_error", error => {
+    setConnection(false, "Errore di connessione");
+    log(`Errore Socket.IO: ${error.message}`, "error");
+  });
+  socket.on(EVENTS.topology, data => {
+    try { applyTopology(data); }
+    catch (error) { log(`Errore durante il caricamento della topologia: ${error.message}`, "error"); }
+  });
+
+  socket.on(EVENTS.identified, data => {
+    if (!state.running) return; // Ignora notifiche tardive quando la simulazione è ferma.
+    const nodeId = data?.node_id ?? data?.id;
+    if (nodeId === undefined || nodeId === null) {
+      log("Evento identified_malicious ricevuto senza node_id.", "warn");
+      return;
+    }
+    const nodeState = state.nodeStates.get(String(nodeId));
+    if (!nodeState) {
+      log(`identified_malicious: nodo ${nodeId} non presente nella topologia.`, "warn");
+      return;
+    }
+    nodeState.led = "red";
+    const led = document.querySelector(`[data-led-node="${CSS.escape(String(nodeId))}"]`);
+    if (led) {
+      led.className = "led red";
+      const label = led.nextElementSibling;
+      if (label) label.textContent = "Identificato come malevolo";
+    }
+    log(`Nodo ${nodeId}: ricevuto identified_malicious, LED impostato rosso.`, "warn");
+  });
+
+  log("Dashboard inizializzata: in attesa degli eventi Socket.IO.");
+})();
+</script>
+</body>
+</html>
