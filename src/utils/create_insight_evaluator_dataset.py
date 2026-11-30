@@ -8,8 +8,8 @@ Genera un dataset JSON per il Multi-Task Network.
 from pathlib import Path
 import json
 import argparse
-from core.environment import Environment
-from core.agent import DQNAgent, get_max_state_time
+from core.simulation.environment import Environment
+from core.simulation.agent import DQNAgent, get_max_state_time
 from utils.train_agent import set_seed, build_adjacency,build_link_to_target
 import core.config_loader as config_loader
 import numpy as np

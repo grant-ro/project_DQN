@@ -18,8 +18,8 @@ from contextlib import ExitStack
 import core.config_loader as config_loader
 
 from collections import deque
-from core.environment import Environment 
-from core.agent import DQNAgent,get_max_state_time
+from core.simulation.environment import Environment 
+from core.simulation.agent import DQNAgent,get_max_state_time
 
 PROJECT_DIR=Path(__file__).resolve().parent.parent.parent
 TRAINING_OUT_DIR= PROJECT_DIR / "data"/"output"/"training"/"agent"
