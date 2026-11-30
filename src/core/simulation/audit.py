@@ -1,5 +1,3 @@
-from core.simulation.agent_handler import generate_insight
-
 _nodes_nature= None
 """Dizionario annidato che associa a ogni nodo della topologia, identificato
 dal proprio node_id, un dizionario contenente le seguenti informazioni:

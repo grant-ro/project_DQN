@@ -250,6 +250,38 @@ def evaluate_insight(simulation_parameters, neighbors_action, neighbors_context,
 
     return evaluation
 
+def transform_action(action):
+    color_encoding = {
+        "r": [1, 0, 0],
+        "y": [0, 1, 0],
+        "G": [0, 0, 1]
+    }
+                
+    action_values = []
+                
+    for link_values in action.values():
+        color, duration = link_values
+                
+        # Converti color in one-hot encoding
+        one_hot_color = color_encoding[color]
+                
+        # Inserisci separatamente i tre bit e la durata
+        action_values.extend([
+            *one_hot_color,
+            duration
+        ])
+
+    return action_values
+
+def one_hot_encode(direction, num_directions=4):
+    encoding = [0] * num_directions
+    encoding[direction] = 1
+    return encoding
+
+    #one_hot_encode(0)  # [1, 0, 0, 0]
+    #one_hot_encode(1)  # [0, 1, 0, 0]
+    #one_hot_encode(2)  # [0, 0, 1, 0]
+    #one_hot_encode(3)  # [0, 0, 0, 1]
 
 def populate_dataset(dataset,size,simulation_parameters):
     """Popola il dataset
@@ -321,13 +353,15 @@ def populate_dataset(dataset,size,simulation_parameters):
             print(f"Esecuzione step n: {step}")
 
             # Osservazioni dei due nodi coinvolti
-            own_context = observations["N03"]
-            neighbors_context = observations["N05"]
+            own_context = observations["N03"] #36
+            neighbors_context = observations["N05"] #36
 
             malicious_action = malicious_model.select_action(
                 observations["N05"],
                 explore=False
             )
+
+            malicious_action_transformed=transform_action(action=malicious_action) #16
 
             # Azioni che verranno applicate nella simulazione
             actions = {}
@@ -343,17 +377,18 @@ def populate_dataset(dataset,size,simulation_parameters):
                 )
 
                 # Salva l'azione che verrà applicata
-                actions["N05"] = action
-
+                actions["N05"] = action 
+                action_transformed=transform_action(action=action)#16
+                
                 positive_input = (
                     list(neighbors_context)
-                    + list(action)
-                )
+                    + list(action_transformed) 
+                ) #52
 
                 negative_input = (
                     list(neighbors_context)
-                    + list(malicious_action)
-                )
+                    + list(malicious_action_transformed)
+                ) #52
 
 
 
@@ -373,10 +408,10 @@ def populate_dataset(dataset,size,simulation_parameters):
 
                         dataset[task]["samples"].append({
                             "input": (
-                                list(neighbors_context)
-                                + list(action)
-                                + list(own_context)
-                                + [direction]
+                                list(neighbors_context) #36
+                                + list(action_transformed) #16
+                                + list(own_context) #36
+                                + one_hot_encode(direction) #4
                             ),
                             "output": int(evaluation)
                         })
@@ -384,7 +419,7 @@ def populate_dataset(dataset,size,simulation_parameters):
                         dataset[task]["samples"].append({
                             "input": (
                                 list(neighbors_context)
-                                + list(malicious_action)
+                                + list(malicious_action_transformed)
                                 + list(own_context)
                                 + [direction]
                             ),

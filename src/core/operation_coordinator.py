@@ -4,9 +4,7 @@ import threading
 from collections import deque 
 from pathlib import Path
 import core.config_loader as config_loader
-from core.simulation.simulation_runner import (
-    reset_simulation
-)
+from core.simulation.simulation_runner import run_simulation, set_benevolent, set_malicious, set_inert,  set_under_attack
 
 """
 Coordinatore dell'operazioni di simulazione e di reloading dei file di configurazione:
@@ -155,7 +153,7 @@ def request_start_simulation(
             #invoca la corretta funzione che esegue la simulazione a seconda del tipo di simulazione richiesta
             if supports_stop:
                 result = simulation_function(
-                    configuration, _stop_event
+                    socketio, configuration, _stop_event, function_argument
                 )
             else:
                 result = simulation_function(socketio,configuration, function_argument)

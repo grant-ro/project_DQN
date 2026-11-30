@@ -17,7 +17,7 @@ import traci
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent.parent
+PROJECT_DIR = Path(__file__).resolve().parent.parent.parent.parent
 SCENARIO_DIR = PROJECT_DIR / "data" / "input" / "scenario"
 NET_FILENAME= SCENARIO_DIR / "CITYNET.net.xml"
 """file di configurazione della rete dello scenario"""
@@ -403,7 +403,7 @@ class Environment:
         Returns:
             None
         """
-        intersections = self.intersections()
+        intersections = self.intersections
 
         for tls_id in tls_ids:
 

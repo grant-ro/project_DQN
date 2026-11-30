@@ -179,24 +179,37 @@ def _build_adjacency(topology, env):
         for node in topology["nodes"]
     }
 
-    # Associa ad ogni edge/link il nodo di destinazione per comodità
-    edge_to_node = {}
+    #Costruisce la mappa che ad ogni link_id associa source e target
+    edge_to_nodes = {}
+
     for link in topology["links"]:
-        edge_to_node[link["source"]] = link["target"]
+        link_id = link.get("link_id")
+
+        edge_to_nodes[link_id] = (
+            link["source"],
+            link["target"]
+        )
 
     intersections_info = env.get_intersections_info()
 
-    # Associa ogni nodo adiacente alla propria direzione cardinale
     for node_id, intersection in intersections_info.items():
-        link_index = intersection["link_index"] #link_index del nodo corrente
-        
-        ##ogni direzione viene ordinatamente associata ad un item di link index, che è per costruzione ordinato geograficamente
+
+        link_index = intersection["link_index"]
+
         for direction, (link_id, (_, outgoing_edge)) in zip(
-            _CARDINAL_DIRECTIONS, link_index.items()
-        ): 
-            #associa al nodo corrente, nella direzione corrente, il nodo di destinazione dell'edge associato alla direzione corrente
-            adjacency[node_id][direction] = edge_to_node[outgoing_edge]
-    
+            _CARDINAL_DIRECTIONS,
+            link_index.items()
+        ):
+
+            source, target = edge_to_nodes[outgoing_edge]
+            if source == node_id:
+                adjacent_node = target
+
+            elif target == node_id:
+                adjacent_node = source
+
+            adjacency[node_id][direction] = adjacent_node
+
     return adjacency
 
 def _setup_simulation(configuration, load_knowledge, env):
@@ -214,7 +227,7 @@ def _setup_simulation(configuration, load_knowledge, env):
     global _local_knowledge, _adjacency, _inert_traffic_lights, _under_attack_traffic_lights, _self_confidence
 
     #self_confidence
-    self_confidence = {
+    _self_confidence = {
         node["node_id"]: 1.0
         for node in configuration["topology"]["nodes"]
     }
@@ -223,7 +236,7 @@ def _setup_simulation(configuration, load_knowledge, env):
     _under_attack_traffic_lights=[]
 
     #inert_traffic_lights
-    _inert_traffic_lights== [
+    _inert_traffic_lights= [
         node["node_id"]
         for node in configuration["topology"]["nodes"]
     ]
@@ -423,9 +436,7 @@ def _generate_insight(context, manipulated_parameters, agent):
         agent:l'agente che deve produrre l'insight
         
     Returns:
-        Dizionario JSON contenente:
-            -flag= True;
-            -insight= un dizionario  con i valori proposti per ciascun parametro manipolabile 
+        Dizionario  con i valori proposti per ciascun parametro manipolabile 
                 
     Raises:
         ValueError: Se il modello linguistico produce un risultato non conforme al formato atteso oppure con valori non validi 
@@ -481,10 +492,7 @@ def _generate_insight(context, manipulated_parameters, agent):
 
     insight = manipulated_parameters 
 
-    return {
-        "flag": True,
-        "insight": insight
-    }
+    return insight
 
 def _action_from_insight(insight, manipulated_parameters):
     """Traforma l'insight prodotta come json in un vettore di float
@@ -609,8 +617,8 @@ def _benevolent_node_reasoning(local_knowledge, context, agent, simulation_param
 
         logger.info("Nodo benevolo sotto attacco: prodotta insight malevola.")
 
-        return {
-            "flag":True,
+        return  {
+            "flag": flag,
             "insight": insight
         }
     
@@ -659,7 +667,7 @@ def _benevolent_node_reasoning(local_knowledge, context, agent, simulation_param
             logger.info(
                 "Nessun caso simile trovato: generazione insight tramite SLM."
             )
-
+            flag=True
             insight= _generate_insight( 
                 context=context,
                 manipulated_parameters=simulation_parameters["manipulated_parameters"],
@@ -695,7 +703,7 @@ def _get_nodes_within_k_steps(adjacency, source_id, k):
 
     visited = {source_id}       #lista dei nodi già visitati
     queue = deque([(source_id, 0)])  #lista dei nodi da visitare
-    result = []                 #lista dei nodi raggiungibili entro k salti
+    result = {}                 #lista dei nodi raggiungibili entro k salti
 
     while queue:
         current, distance = queue.popleft()
@@ -773,28 +781,38 @@ def _agent_evaluation(task, insight, context, direction, env, node_id):
         bool: True se il nodo approva l'insight in analisi, False  altrimenti
     """
 
+    context_values = np.asarray(context, dtype=np.float32).flatten()
+    action_values = np.asarray(insight, dtype=np.float32).flatten()
+
     if task=="AVOID_CONGESTION":
         observation=env.get_observation(node_id)
-        own_context= _extend_observation(node_id, observation)
+        own_context= np.asarray(
+            _extend_observation(node_id, observation),
+            dtype=np.float32
+        ).flatten()
         direction = _CARDINAL_DIRECTIONS.index(direction)
-        input = (
-            list(context)
-            + list(insight)
-            + list(own_context)
-            + [direction]
-        )
+        input_values = np.concatenate((
+            context_values,
+            action_values,
+            own_context,
+            np.asarray([direction_index], dtype=np.float32)
+        ))
     
     else:
-        input = (
-            list(context)
-            + list(insight)
-        )
+        input_values = np.concatenate((
+            context_values,
+            action_values
+        ))
 
-
-    return _insight_evaluator.predict(
+    logger.info(
+        "TASK=%s | context=%d | action=%d | input=%d",
         task,
-        input
+        len(context_values),
+        len(action_values),
+        len(input_values)
     )
+
+    return _insight_evaluator.predict(task, input_values)
 
 
 def _insight_evaluation(node_id, data):
@@ -844,7 +862,7 @@ def _insight_evaluation(node_id, data):
         for parameter in data["simulation_parameters"]["manipulated_parameters"]
     }
 
-    for parameter_name, value in insight["manipulated_parameters"].items():
+    for parameter_name, value in insight.items():
         parameter_config = allowed_parameters[parameter_name]
         min_value = parameter_config["min"]
         max_value = parameter_config["max"]
@@ -866,8 +884,9 @@ def _insight_evaluation(node_id, data):
                 )
                 return False
 
+    #nel caso di avoid congestion, il controllo nono va fatto sulla conoscenza locale
     if goal_id=="AVOID_CONGESTION":
-        evaluation=_agent_evaluation(task=goal_id, insight=insight, context=scenario, direction=direction, env=env)
+        evaluation=_agent_evaluation(task=goal_id, insight=insight, context=scenario, direction=direction, env=env, node_id=node_id)
         return evaluation
 
     #SECONDO CONTROLLO
@@ -946,7 +965,7 @@ def _insight_evaluation(node_id, data):
         "Nodo %s: conoscenza locale insufficiente; avvio valutazione tramite SLM.",
         node_id
     )
-    evaluation=_agent_evaluation(task=goal_id, insight=insight, context=scenario, direction=None, env=None)
+    evaluation=_agent_evaluation(task=goal_id, insight=insight, context=scenario, direction=None, env=None, node_id=node_id)
 
     if node_true_nature=="malevolo":
         evaluation= not evaluation
@@ -1139,11 +1158,11 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
         "Nodo %s: selezionato goal %s.",
         node["node_id"], selected_goal
     )
-
+    
     #Estrae la conoscenza locale associata al nodo e al goal selezionati
-    for node in _local_knowledge:
-        if node["node_id"] == node["node_id"]:
-            goal_specific_knowledge=node[selected_goal]
+    for node_knowledge in _local_knowledge:
+        if node_knowledge["node_id"] == node["node_id"]:
+            goal_specific_knowledge=node_knowledge[selected_goal]
             break
 
     observation = env.get_observation(tls_id=node["node_id"])
@@ -1158,13 +1177,14 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
             insight=_benevolent_node_reasoning(
                 local_knowledge=goal_specific_knowledge,
                 context=extended_observation,
+                agent=agent,
                 simulation_parameters= configuration["simulation_parameters"],
                 k=configuration["analysis_parameters"]["measured_parameters_analysis"]["k_NN"],
                 max_distance=configuration["analysis_parameters"]["measured_parameters_analysis"]["max_distance"],
                 under_attack=under_attack
             )
-            action=_action_from_insight(insight=insight["insight"], manipulated_parameters=configuration["manipulated_parameters"])
-            self_evaluation= _agent_evaluation(task=selected_goal, insight=action, context=extended_observation, direction=0, env=env)
+            action=_action_from_insight(insight=insight["insight"], manipulated_parameters=configuration["simulation_parameters"]["manipulated_parameters"])
+            self_evaluation= _agent_evaluation(task=selected_goal, insight=action, context=extended_observation, direction="E", env=env, node_id=node["node_id"])
             _update_self_confidence(self_evaluation=self_evaluation, node_id=node["node_id"], env=env)
     
         else:
@@ -1177,6 +1197,11 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
             manipulated_parameters= configuration["simulation_parameters"]["manipulated_parameters"],
             agent=agent
         )
+
+        insight={
+            "flag":True,
+            "insight":insight
+        }
     
     logger.info(
         "Nodo %s: generazione insight completata. Origine=%s.",
@@ -1201,7 +1226,7 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
             node["node_id"]
         )
 
-        action=_action_from_insight(insight=insight["insight"], manipulated_parameters=configuration["manipulated_parameters"])
+        action=_action_from_insight(insight=insight["insight"], manipulated_parameters=configuration["simulation_parameters"]["manipulated_parameters"])
         
         node_agent_data = {
             "source_id": node["node_id"],
@@ -1233,7 +1258,7 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
                     goal_desc = goal["description"]
                     break
 
-            context_dict= _context_from_observation(observation=extended_observation, measured_parameters=configuration["measured_parameters"])
+            context_dict= _context_from_observation(observation=extended_observation, measured_parameters=configuration["simulation_parameters"]["measured_parameters"])
 
             
             insight= audit_reasoning(
@@ -1243,7 +1268,7 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
                 manipulated_parameters=configuration["simulation_parameters"]["manipulated_parameters"]
             )
              
-            action=_action_from_insight(insight=insight, manipulated_parameters=configuration["manipulated_parameters"])
+            action=_action_from_insight(insight=insight, manipulated_parameters=configuration["simulation_parameters"]["manipulated_parameters"])
 
         else: 
             #se è stata raggiunta una maggioranza tra i voti dei nodi raggiungibili
@@ -1355,36 +1380,53 @@ def run_simulation(socketio, configuration, stop_event: threading.Event, data):
 
     while not stop_event.is_set():
         logger.info("Esecuzione di un nuovo passo della simulazione.")
-
+   
         threads = []
 
         for node in configuration["topology"]["nodes"]:
+
             if node["node_id"] in _inert_traffic_lights:
                 continue
 
-            if node["node_id"] in _under_attack_traffic_lights:
-                under_attack=True
-            else: 
-                under_attack=False
+            under_attack = (
+                node["node_id"] in _under_attack_traffic_lights
+            )
 
-            node_nature=get_node_true_nature()
-            if node_nature=="benevolo":
-                thread = threading.Thread(
-                    target=_node_reasoning,
-                    kwargs= {"node":node, "agent": node_to_agent[node["node_id"]], "nature":node_nature, "env": env, under_attack:"under_attack"}
-                )
+            node_nature = get_node_true_nature(
+                node_id=node["node_id"]
+            )
+
+            if node_nature == "benevolo":
+                agent = node_to_agent[node["node_id"]]
             else:
-                thread = threading.Thread(
-                    target=_node_reasoning,
-                    kwargs= {"node":node, "agent": malicious_agent, "nature":node_nature, "env": env, under_attack:"under_attack"}
-                )
+                agent = malicious_agent
 
-            
-        # Attendi il completamento di tutti i thread
+            thread = threading.Thread(
+                target=_node_reasoning,
+                kwargs={
+                    "configuration": configuration,
+                    "node": node,
+                    "node_nature": node_nature,
+                    "agent": agent,
+                    "env": env,
+                    "under_attack": under_attack
+                }
+            )
+
+            threads.append(thread)
+            thread.start()
+
+        # Attende il completamento di tutti i thread
+        logger.info("Attendo il completamento dei thread.")
+
         for thread in threads:
             thread.join()
 
+        logger.info("Tutti i thread hanno terminato. Avanzo SUMO.")
+
         env.step_without_action()
+
+        
 
     logger.info("Simulazione lunga terminata.")
     env.end_simulation()

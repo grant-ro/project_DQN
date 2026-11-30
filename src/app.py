@@ -109,8 +109,7 @@ def handle_set_benevolent(arg):
     ok, message = request_update_simulation(
         socketio=socketio,
         simulation_function=set_benevolent,
-        function_argument=arg["node_id"],
-        supports_stop=False
+        function_argument=arg["node_id"]
     )
 
     return {
@@ -190,7 +189,7 @@ def handle_set_under_attack(arg):
 
 
 @socketio.on("start_long_simulation")
-def handle_start_long_simulation():
+def handle_start_long_simulation(arg):
     """Gestisce la richiesta Socket.IO di avvio di una simulazione lunga.
 
     Returns:
@@ -206,6 +205,7 @@ def handle_start_long_simulation():
         operation_kind="long_simulation",
         simulation_function=run_simulation,
         supports_stop=True,
+        function_argument=arg
     )
 
     return {
@@ -214,7 +214,7 @@ def handle_start_long_simulation():
     }
 
 @socketio.on("stop_long_simulation")
-def handle_stop_long_simulation():
+def handle_stop_long_simulation(arg):
     """Gestisce la richiesta Socket.IO di stop di una simulazione lunga.
 
     Returns:
