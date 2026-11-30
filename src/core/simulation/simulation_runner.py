@@ -58,7 +58,15 @@ _insight_evaluator=None
 
 _malicious_agent=None
 
+def encode_direction(direction, num_directions=4):
+    encoding = [0] * num_directions
+    encoding[direction] = 1
+    return encoding
 
+    #one_hot_encode(0)  # [1, 0, 0, 0]
+    #one_hot_encode(1)  # [0, 1, 0, 0]
+    #one_hot_encode(2)  # [0, 0, 1, 0]
+    #one_hot_encode(3)  # [0, 0, 0, 1]
 
 def _read_json(file_path):
     """Legge il contenuto di un file json e lo trasforma in oggetti python
@@ -76,7 +84,7 @@ def _read_json(file_path):
     file_path = Path(file_path)
     
     with file_path.open("r", encoding="utf-8-sig") as file:
-        print(f"file'{file_path} letto correttamente.")
+        logger.info(f"file'{file_path} letto correttamente.")
         return json.load(file)
 
 def _load_knowledge(param_configuration):
@@ -791,11 +799,12 @@ def _agent_evaluation(task, insight, context, direction, env, node_id):
             dtype=np.float32
         ).flatten()
         direction = _CARDINAL_DIRECTIONS.index(direction)
+        direction =encode_direction(direction)
         input_values = np.concatenate((
             context_values,
             action_values,
             own_context,
-            np.asarray([direction_index], dtype=np.float32)
+            np.asarray([direction], dtype=np.float32)
         ))
     
     else:
