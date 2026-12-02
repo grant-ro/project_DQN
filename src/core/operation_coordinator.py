@@ -141,19 +141,20 @@ def request_start_simulation(
 
         # Crea l'evento solo per le operazioni interrompibili.
         if supports_stop:
-            _stop_event = threading.Event()
+            stop_event = threading.Event()
         else:
             _stop_event = None
 
         _operation_active = True
         _operation_kind = operation_kind
+        _stop_event=stop_event
 
     def worker():
         try:
             #invoca la corretta funzione che esegue la simulazione a seconda del tipo di simulazione richiesta
             if supports_stop:
                 result = simulation_function(
-                    socketio, configuration, _stop_event, function_argument
+                    socketio, configuration, stop_event, function_argument
                 )
             else:
                 result = simulation_function(socketio,configuration, function_argument)
@@ -202,13 +203,14 @@ def request_stop_long_simulation(socketio, operation_kind):
 
         
         stop_event = _stop_event
-
+    
     stop_event.set()
 
     socketio.emit(
         "operation_stop_requested",
         {"operation": f"{operation_kind}"},
     )
+
 
     return True, "Richiesta di stop inviata."
 

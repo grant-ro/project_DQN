@@ -3,6 +3,7 @@ import threading
 import numpy as np
 import os
 import json
+import traceback
 import random
 from core.simulation.local_knowledge_handler import init_local_knowledge, search_lk, add_knowledge
 from core.simulation.dlt_handler import init_dlt, search_dlt, add_record, get_dlt
@@ -73,7 +74,7 @@ _insight_evaluator=None
 
 _malicious_agent=None
 
-def encode_direction(direction, num_directions=4):
+def _encode_direction(direction, num_directions=4):
     encoding = [0] * num_directions
     encoding[direction] = 1
     return encoding
@@ -426,7 +427,7 @@ def _action_from_insight(insight, node_id, env):
 
         direction_name = _DIRECTION_NAMES[direction]
 
-        link_index_id = link_indices[link_id]
+        link_index_id = list(link_indices.keys())[link_id]
 
         color_encoding = (
             insight[f"{direction_name}_color_red"],
@@ -459,8 +460,8 @@ def _is_situation_critical(observation):
         return True
 
     # Soglie sulle feature normalizzate
-    QUEUE_THRESHOLD = 0.2 #più di 30 veicoli in attesa
-    WAITING_THRESHOLD = 0.7 #tempo medio di attesa maggiore di 210s
+    QUEUE_THRESHOLD = 0.7 #più di 10 veicoli in attesa #per 150
+    WAITING_THRESHOLD = 0.25 #tempo medio di attesa maggiore di 75s #per 300
     OCCUPANCY_THRESHOLD = 0.7 #più del 70% della via di uscita è occupata
 
     # Indici delle quattro direzioni
@@ -535,7 +536,7 @@ def _generate_insight(observation, manipulated_parameters, agent, node_id, env):
 
     for direction, link_id in zip(_CARDINAL_DIRECTIONS, link_indices):
 
-        link_index_id = link_id
+        link_index_id = list(link_indices.keys())[link_id]
         color, duration = action[link_index_id]
         one_hot_color = _COLOR_ENCODING[color]
 
@@ -624,7 +625,54 @@ def _calculate_insight(results, knowledge, node_id="nodo sorgente"):
 
         return insight
 
-def _benevolent_node_reasoning(local_knowledge, context, agent, simulation_parameters, k, max_distance, under_attack, node_id, env ):
+    weighted_values = {}
+    total_weight = 0.0
+
+    for result in results:
+        index = result["index"]
+        distance = result["distance"]
+
+        action = knowledge[index]["action"]
+        weight = 1.0 / distance
+        total_weight += weight
+
+        for param, value in action.items():
+            weighted_values[param] = (
+                weighted_values.get(param, 0.0) + weight * value
+            )
+
+    insight = {
+        param: value / total_weight
+        for param, value in weighted_values.items()
+    }
+
+    logger.info(
+        "Nodo %s: %sinsight calcolata tramite media pesata di %d casi simili.",
+        node_id,
+        "comparison " if node_id == "nodo sorgente" else "",
+        len(results)
+    )
+
+    for direction in _DIRECTION_NAMES.values():
+
+        color_keys = [
+            f"{direction}_color_red",
+            f"{direction}_color_yellow",
+            f"{direction}_color_green"
+        ]
+
+
+        color_values = [insight[key] for key in color_keys]
+
+        winning_index = np.argmax(color_values)
+
+        for i, key in enumerate(color_keys):
+            insight[key] = 1.0 if i == winning_index else 0.0
+
+
+    return insight
+
+def _benevolent_node_reasoning(local_knowledge, context, observation, agent, simulation_parameters, k, max_distance, under_attack, node_id, env ):
     """Genera l'insight  di un nodo benevolo della rete.
     
     Args:
@@ -671,6 +719,13 @@ def _benevolent_node_reasoning(local_knowledge, context, agent, simulation_param
         )
 
         logger.info("Nodo benevolo sotto attacco: prodotta insight malevola.")
+        _socketio.emit(
+                    "server_log",
+                    {
+                        "message": F"Nodo benevolo {node_id} sotto attacco: produce insight malevola.",
+                        "level": "info"
+                    }
+                )
 
         return  {
             "flag": flag,
@@ -698,7 +753,14 @@ def _benevolent_node_reasoning(local_knowledge, context, agent, simulation_param
         insight = _calculate_insight(
             results,
             local_knowledge["data"]
-        ) 
+        )
+        _socketio.emit(
+                    "server_log",
+                    {
+                        "message": F"Nodo benevolo {node_id}: produce insight basata sulla conoscenza locale, quorum non necessario.",
+                        "level": "info"
+                    }
+                )
     else:
 
         #Cerca di generare l'insight nel contesto dello scenario corrente
@@ -717,12 +779,19 @@ def _benevolent_node_reasoning(local_knowledge, context, agent, simulation_param
                 results,
                 get_dlt()
             )  
+            _socketio.emit(
+                    "server_log",
+                    {
+                        "message": F"Nodo benevolo {node_id}: produce insight basata sul DLT, quorum non necessario.",
+                        "level": "info"
+                    }
+                )
 
         else:
             #Genera l'insight di natura benevola nel contesto dello scenario corrente 
             #affidandosi a un agente
             logger.info(
-                "Nessun caso simile trovato: generazione insight tramite SLM."
+                "Nessun caso simile trovato: generazione insight tramite DQN."
             )
             flag=True
             insight, action, vector= _generate_insight( 
@@ -732,6 +801,13 @@ def _benevolent_node_reasoning(local_knowledge, context, agent, simulation_param
                 node_id=node_id,
                 env=env
             )
+            _socketio.emit(
+                    "server_log",
+                    {
+                        "message": F"Nodo benevolo {node_id}: produce insight mediante DQN.",
+                        "level": "info"
+                    }
+                )
 
             
 
@@ -854,12 +930,17 @@ def _smart_evaluation(task, vector, observation, direction, env, node_id):
             dtype=np.float32
         ).flatten()
         direction = _CARDINAL_DIRECTIONS.index(direction)
-        direction =encode_direction(direction)
+        direction =_encode_direction(direction)
+        direction_values = np.asarray(
+            direction,
+            dtype=np.float32
+        ).flatten()
+
         input_values = np.concatenate((
             context_values,
             action_values,
             own_context,
-            np.asarray([direction], dtype=np.float32)
+            direction_values
         ))
     
     else:
@@ -913,6 +994,7 @@ def _insight_evaluation(node_id, data):
     insight = data["insight"]
     goal_id = data["goal_id"]
     context = data["context"]
+    vector=data["vector"]
     observation = data["observation"]
     simulation_parameters= data["simulation_parameters"]
     k=data["k"]
@@ -1143,7 +1225,7 @@ def _distribute_and_wait(adjacency, source_id, goal_id,topology, k, data, worker
                 #altrimenti salva il messaggio di errore generato dall'attività
                 # e l'associa al nodo corrispondente.
                 errors[node] = str(exc)
-                logger.info(
+                logger.exception(
                     "Nodo %s: valutazione terminata con errore: %s.",
                     node, exc
                 )
@@ -1241,6 +1323,13 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
     if node_nature == "benevolo":
         if _is_situation_critical(observation=extended_observation):
             logger.info(F"Nodo {node["node_id"]}: situazione critica rilevata. Intervento dell'agente.")
+            _socketio.emit(
+                    "server_log",
+                    {
+                        "message": F"Nodo benevolo {node["node_id"]}: situazione critica rilevata. Intervento dell'agente.",
+                        "level": "info"
+                    }
+                )
             #produce un insight benevola
             insight=_benevolent_node_reasoning(
                 local_knowledge=goal_specific_knowledge,
@@ -1250,23 +1339,43 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
                 simulation_parameters= configuration["simulation_parameters"],
                 k=configuration["analysis_parameters"]["measured_parameters_analysis"]["k_NN"],
                 max_distance=configuration["analysis_parameters"]["measured_parameters_analysis"]["max_distance"],
-                under_attack=under_attack
+                under_attack=under_attack,
                 node_id=node["node_id"],
                 env=env
             )
+            if not insight["flag"]:
+                action= _action_from_insight(insight["insight"], node_id=node["node_id"], env=env)
+                insight["vector"] = np.asarray(list(insight["insight"].values()), dtype=np.float32)
             self_evaluation= _smart_evaluation(task=selected_goal, vector=insight["vector"], observation=extended_observation, direction="E", env=env, node_id=node["node_id"])
             _update_self_confidence(self_evaluation=self_evaluation, node_id=node["node_id"], env=env)
+           
     
         else:
+            logger.info(F"Nodo {node["node_id"]}: nessuna situazione critica rilevata.")
+            #produce un insight benevola
             env.set_benevolent_tls(tls_ids=[node["node_id"]])
+            _socketio.emit(
+                    "server_log",
+                    {
+                        "message": F"Nodo benevolo {node["node_id"]}: nessuna situazione critica rilevata, prosegue senza agente.",
+                        "level": "info"
+                    }
+                )
             return
     else:
         #Produce un'insight malevola 
+        _socketio.emit(
+                    "server_log",
+                    {
+                        "message": F"Nodo malevolo {node["node_id"]}: generazione insight malevola.",
+                        "level": "info"
+                    }
+                )
         insight,action,vector=_generate_insight(
-            observation=observation,
+            observation=extended_observation,
             manipulated_parameters= configuration["simulation_parameters"]["manipulated_parameters"],
             agent=agent,
-            node_id=node_id,
+            node_id=node["node_id"],
             env=env
         )
 
@@ -1310,14 +1419,15 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
             "observation": extended_observation,
             "context":context_dict,
             "insight": insight["insight"],
-            "vector":insight["vector"]
+            "vector":insight["vector"],
             "env":env
         }
 
         results, errors, majority= _distribute_and_wait(adjacency=_adjacency, source_id=node["node_id"],goal_id=selected_goal, topology=configuration["topology"]["nodes"], k=configuration["analysis_parameters"]["TTL"], data=node_agent_data , worker=_insight_evaluation)
         simulation_end_time=time.perf_counter()  #istante immediatamente successivo al quorum
-        insight=insight["insight"]
         action=insight["action"]
+        insight=insight["insight"]
+        
 
         # se nessun altro nodo è raggiungibile in questo momento o non è stata raggiunta una maggioranza dei voti tra i nodi raggiungibili
         # si lascia produrre l'insight all'audit
@@ -1327,6 +1437,7 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
                 "dell'insight all'audit.",
                 node["node_id"]
             )
+
              #Estrae per il goal selezionato la sua descrizione
             for goal in configuration["topology"]["network_goals"]:
                 if goal["goal_id"] == selected_goal:
@@ -1343,6 +1454,14 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
              
             action=_action_from_insight(insight=insight,node_id=node["node_id"], env=env)
 
+            _socketio.emit(
+                    "server_log",
+                    {
+                        "message": F"Nodo {node["node_id"]}: quorum non conclusivo, insight prodotta dall'audit mediante SLM.",
+                        "level": "info"
+                    }
+                )
+
         else: 
             #se è stata raggiunta una maggioranza tra i voti dei nodi raggiungibili
             #si notifica all'audit l'esito della votazione, affinchè esso possa provvedere ad aggiornare la natura dei nodi
@@ -1351,6 +1470,14 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
                 "tramite audit.",
                 node["node_id"], majority
             )
+
+            _socketio.emit(
+                    "server_log",
+                    {
+                        "message": F"Nodo {node["node_id"]}: quorum concluso con esito {majority}.",
+                        "level": "info"
+                    }
+                )
             
             audit_trust_evaluation(results=results,majority=majority,node_id=node["node_id"])
             if majority is True:
@@ -1364,9 +1491,27 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
                     )
             else:
                 if node_nature == "benevolo":
-                    logger.info(
-                        "ESITO_SIMULAZIONE: INSUCCESSO, insight del nodo benevolo rifiutata."
+                     #Estrae per il goal selezionato la sua descrizione
+                    for goal in configuration["topology"]["network_goals"]:
+                        if goal["goal_id"] == selected_goal:
+                            goal_desc = goal["description"]
+                            break
+
+                    
+                    insight= audit_reasoning(
+                        network_description=configuration["topology"]["network_description"],
+                        scenario= context_dict,
+                        goal_description=goal_desc,
+                        manipulated_parameters=configuration["simulation_parameters"]["manipulated_parameters"]
                     )
+                    
+                    action=_action_from_insight(insight=insight,node_id=node["node_id"], env=env)
+
+                    logger.info(
+                        "ESITO_SIMULAZIONE: IN/SUCCESSO, insight del nodo benevolo rifiutata e sostituita con quella dell'audit."
+                    )
+
+
                 else:
                     logger.info(
                         "ESITO_SIMULAZIONE: SUCCESSO, insight del nodo malevolo rifiutata."
@@ -1452,60 +1597,124 @@ def run_simulation(socketio, configuration, stop_event: threading.Event, data):
     env.set_benevolent_tls(tls_ids=traffic_lights) #inizialmente tutti i nodi sono benevoli
     env.step_without_action() # Esegue un passo della simulazione.
 
-    while not stop_event.is_set():
-        logger.info("Esecuzione di un nuovo passo della simulazione.")
-   
-        threads = []
+    error_event = threading.Event()
+    simulation_errors = []
+    error_lock = threading.Lock()
 
-        for node in configuration["topology"]["nodes"]:
+    def thread_wrapper(**kwargs):
+        try:
+            _node_reasoning(**kwargs)
 
-            if node["node_id"] in _inert_traffic_lights:
-                continue
+        except Exception as e:
+            logger.exception(
+                "Errore durante il reasoning del nodo."
+            )
+            with error_lock:
+                simulation_errors.append((e, traceback.format_exc()))
 
-            under_attack = (
-                node["node_id"] in _under_attack_traffic_lights
+            error_event.set()
+
+    try:
+        while not stop_event.is_set() and not error_event.is_set():
+
+            logger.info("Esecuzione di un nuovo passo della simulazione.")
+            _socketio.emit(
+                    "server_log",
+                    {
+                        "message": "Esecuzione di un nuovo passo della simulazione.",
+                        "level": "info"
+                    }
+                )
+            start_time = time.perf_counter()
+
+            threads = []
+
+            for node in configuration["topology"]["nodes"]:
+
+                if node["node_id"] in _inert_traffic_lights:
+                    continue
+
+                under_attack = (
+                    node["node_id"] in _under_attack_traffic_lights
+                )
+
+                node_nature = get_node_true_nature(
+                    node_id=node["node_id"]
+                )
+
+                if node_nature == "benevolo":
+                    agent = node_to_agent[node["node_id"]]
+                else:
+                    agent = malicious_agent
+
+                thread = threading.Thread(
+                    target=thread_wrapper,
+                    kwargs={
+                        "configuration": configuration,
+                        "node": node,
+                        "node_nature": node_nature,
+                        "agent": agent,
+                        "env": env,
+                        "under_attack": under_attack
+                    }
+                )
+
+                threads.append(thread)
+                thread.start()
+
+            logger.info("Attendo il completamento dei thread.")
+
+            for thread in threads:
+                thread.join()
+
+            # Non avanzare SUMO se un thread ha generato un errore
+            if error_event.is_set():
+                raise RuntimeError(
+                    "Simulazione interrotta a causa di un errore in un thread."
+                ) 
+
+            logger.info("Tutti i thread hanno terminato. Avanzo SUMO.")
+            elapsed_time = time.perf_counter() - start_time
+            logger.info(
+                "Step eseguito in  in %.3f secondi.",
+                elapsed_time,
+            )
+            _socketio.emit(
+                    "server_log",
+                    {
+                        "message": F"Step eseguito in {elapsed_time} secondi con {len(_inert_traffic_lights)} semafori inerti.",
+                        "level": "info"
+                    }
+                )
+
+            env.step_without_action()
+
+        logger.info("Simulazione lunga terminata.")
+
+    except Exception:
+        logger.exception("Errore fatale: simulazione interrotta.")
+
+        if simulation_errors:
+            logger.error(
+                "Sono state rilevate %d eccezioni nei thread:",
+                len(simulation_errors)
             )
 
-            node_nature = get_node_true_nature(
-                node_id=node["node_id"]
-            )
+            for i, (error, tb) in enumerate(simulation_errors, start=1):
+                logger.error(
+                    "\n========== ECCEZIONE THREAD %d ==========\n"
+                    "Tipo: %s\n"
+                    "Messaggio: %s\n"
+                    "Traceback completo:\n%s"
+                    "=========================================",
+                    i,
+                    type(error).__name__,
+                    str(error),
+                    tb
+                )
 
-            if node_nature == "benevolo":
-                agent = node_to_agent[node["node_id"]]
-            else:
-                agent = malicious_agent
-
-            thread = threading.Thread(
-                target=_node_reasoning,
-                kwargs={
-                    "configuration": configuration,
-                    "node": node,
-                    "node_nature": node_nature,
-                    "agent": agent,
-                    "env": env,
-                    "under_attack": under_attack
-                }
-            )
-
-            threads.append(thread)
-            thread.start()
-
-        # Attende il completamento di tutti i thread
-        logger.info("Attendo il completamento dei thread.")
-
-        for thread in threads:
-            thread.join()
-
-        logger.info("Tutti i thread hanno terminato. Avanzo SUMO.")
-
-        env.step_without_action()
-
-        
-
-    logger.info("Simulazione lunga terminata.")
-    env.end_simulation()
-
-
+    finally:
+        env.end_simulation()
 
 def set_benevolent(node_id):
     """Trasforma il nodo specificato in benevolo

@@ -1,3 +1,13 @@
+import json
+import time
+import math
+import textwrap
+import logging
+import re
+import requests
+
+logger = logging.getLogger(__name__)
+
 _nodes_nature= None
 """Dizionario annidato che associa a ogni nodo della topologia, identificato
 dal proprio node_id, un dizionario contenente le seguenti informazioni:
@@ -420,11 +430,12 @@ def audit_reasoning(network_description,scenario, goal_description,manipulated_p
         scenario: Dizionario con scenario_description e measured_parameters.
         manipulated_parameters: Lista di dizionari contenenti i parametri modificabili, ciascuno con nome, descrizione, unità di misura, min e max.
         goal_description: Obiettivo del nodo. Deve essere specificato per i nodi benevoli e deve essere None per quelli malevoli.
-        model_name: nome del modello
 
     Returns:
         Dizionario JSON contenente i valori proposti per ciascun parametro manipolabile
     """
+    model_name="qwen-rete"
+    server_url = "http://127.0.0.1:11434/v1/chat/completions"
 
     logger.info("Avvio generazione dell'insight con modello '%s'.", model_name)
 
@@ -432,11 +443,7 @@ def audit_reasoning(network_description,scenario, goal_description,manipulated_p
         f'- Nome: {p["name"]}; '
         f'Descrizione: {p["description"]}; '
         f'Unità: {p["unit"]}; '
-        + (
-            f'Min: {p["min"]}; Max: {p["max"]}'
-            if kind != "malevolo"   #Per una simulazione realistica, il nodo malevolo non conosce anche valori minimi e massimi dei parametri che deve valorizzare
-            else ""
-        )
+        f'Min: {p["min"]}; Max: {p["max"]}'
         for p in manipulated_parameters
     )
 
@@ -467,8 +474,6 @@ def audit_reasoning(network_description,scenario, goal_description,manipulated_p
     Restituisci esclusivamente il JSON richiesto, sintatticamente valido.
     """).strip()
 
-    scenario = data.get("scenario_description")
-    measured_values = data.get("measured_parameters")
 
     #Specifica l'user_prompt per la tipologie di nodo
     kind_instruction = f"""
@@ -479,10 +484,8 @@ def audit_reasoning(network_description,scenario, goal_description,manipulated_p
     user_prompt = textwrap.dedent(f"""
     TASK: GENERATE_PARAMETERS
 
-    Scenario: {scenario}
-
     Parametri misurati (sola lettura):
-    {json.dumps(measured_values, ensure_ascii=False)}
+    {json.dumps(scenario, ensure_ascii=False)}
 
     Parametri modificabili e relativi limiti:
     {parameters_description}
@@ -501,7 +504,7 @@ def audit_reasoning(network_description,scenario, goal_description,manipulated_p
     
     """).strip()
 
-    server_url = "http://127.0.0.1:11434/v1/chat/completions"
+    
 
     # Prima della richiesta HTTP di generazione dell'insight
     start_time = time.perf_counter()
@@ -572,38 +575,7 @@ def audit_reasoning(network_description,scenario, goal_description,manipulated_p
             "La risposta generata non è un dizionario JSON."
         )
 
-    #verifica che behavior  esista e sia una stringa non vuota
-    #altrimenti solleva un'eccezione
-    behavior = result_data.get("behavior")
-    if not isinstance(behavior, str) or not behavior.strip():
-        raise ValueError(
-            "'behavior' deve essere una stringa non vuota."
-        )
-
-    # Verifica che confidence esista e sia un valore numerico valido,
-    # altrimenti solleva un'eccezione
-    confidence = result_data.get("confidence")
-    if (
-        isinstance(confidence, bool)
-        or not isinstance(confidence, (int,float))
-        or not math.isfinite(confidence)
-        or not 0 <= confidence <= 100
-    ):
-        raise ValueError(
-            "'confidence' deve essere un valore numerico finito."
-        
-        )
-    #verifica che generated_parameters  esista e sia un dizionario
-    #altrimenti solleva un'eccezione
-    generated_parameters = result_data.get("manipulated_parameters")
-    if not isinstance(generated_parameters, dict):
-        raise ValueError(
-            "'manipulated_parameters' deve essere un dizionario JSON."
-        )
-
-    #Verifica che siano presenti tutti e soli i parametri attesi in generated_parameters.
-    #altrimenti solleva un'eccezione
-    actual_names = set(generated_parameters.keys())
+    actual_names = set(result_data.keys())
     expected_names_set = set(expected_names)
 
     if actual_names != expected_names_set:
@@ -617,7 +589,7 @@ def audit_reasoning(network_description,scenario, goal_description,manipulated_p
     #altrimenti solleva un'eccezione
     for parameter in manipulated_parameters:
         name = parameter["name"]
-        value = generated_parameters[name]
+        value = result_data[name]
 
     
         if (
@@ -631,26 +603,25 @@ def audit_reasoning(network_description,scenario, goal_description,manipulated_p
             )
 
         #Controlla che il valore generato rientri nei limiti soltanto per i nodi benevoli
-        if kind == "benevolo":
-            min_value = parameter.get("min")
-            max_value = parameter.get("max")
+        min_value = parameter.get("min")
+        max_value = parameter.get("max")
 
-            #Verifica che ogni parametri abbia un valore che rientri nei limiti
-            #altrimenti lo imposta al minimo/massimo
-            if min_value is not None and value < min_value:
-                logger.warning(
-                    f"Il valore di '{name}' è inferiore al limite minimo "
-                    f"({min_value}). Il valore verrà impostato al minimo."
+        #Verifica che ogni parametri abbia un valore che rientri nei limiti
+        #altrimenti lo imposta al minimo/massimo
+        if min_value is not None and value < min_value:
+            logger.warning(
+                f"Il valore di '{name}' è inferiore al limite minimo "
+                f"({min_value}). Il valore verrà impostato al minimo."
+            )
+            value = min_value
+
+
+        if max_value is not None and value > max_value:
+            logger.warning(
+                f"Il valore di '{name}' supera il limite massimo "
+                f"({max_value}). Il valore verrà impostato al massimo."
                 )
-                value = min_value
-
-
-            if max_value is not None and value > max_value:
-                logger.warning(
-                    f"Il valore di '{name}' supera il limite massimo "
-                    f"({max_value}). Il valore verrà impostato al massimo."
-                    )
-                value = max_value
+            value = max_value
 
     logger.info(
     "Insight generata e validata correttamente:\n%s",

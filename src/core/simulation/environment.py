@@ -8,11 +8,13 @@ contiene le regole con cui l'agente interagisce con il mondo simulato
 from __future__ import annotations
 from typing import Dict, Mapping, Sequence, Tuple, Union
 
+import traceback
 import os
 import shutil
 
 import numpy as np
 import traci
+from traci import constants as tc
 
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -157,7 +159,7 @@ class Environment:
             for logic in net.findall("tlLogic") 
         }
 
-        #Verifica che la rete sia composta da un unico impianto semaforico
+        #Verifica che la rete sia composta da almeno un  impianto semaforico
         #(per il quale si intende addestrare l'agente)
         #altrimenti solleva un'eccezione
         if len(tls_ids) == 0:
@@ -313,29 +315,24 @@ class Environment:
     def fix_routing(self, tls_id):
         """Corregge il routing dei veicoli diretti verso il tls_id specificato in modo da eviare tale tls_id
 
+        Individua gli archi da evitare (quelli associati al tls_id), ne aumenta il costo e
+         ricalcola il percorso dei veicoli che dovevano passare per quegli archi
+
         Args:
             tls_id: id dell'impianto semaforico da evitare
 
         Returns:
             None
             """
+        #recupera gli edge associati all'impianto semaforico   
         controlled_links = traci.trafficlight.getControlledLinks(tls_id)
 
-        #recupera gli edge associati all'impianto semaforico   
         forbidden_edges = set()
         for link_group in controlled_links:
             for link in link_group:
                 incoming_edge = traci.lane.getEdgeID(link[0])
-                outgoing_edge = traci.lane.getEdgeID(link[1])
-
                 forbidden_edges.add(incoming_edge)
 
-        #Elimina i veicoli che hanno nel percorso un edge associato al tls
-        vehicles = traci.vehicle.getIDList()
-        for veh_id in vehicles:
-            route = traci.vehicle.getRoute(veh_id)
-            if any(edge in forbidden_edges for edge in route):
-                traci.vehicle.remove(veh_id)
 
         #Aggiorna il costo degli edge per evitare che nuovi veicoli viaggino verso il TLS
         for edge in forbidden_edges:
@@ -343,22 +340,59 @@ class Environment:
 
         #Ricalcola il routing dei veicoli rimasti
         vehicles = traci.vehicle.getIDList()
+
+        redirected = 0
+        failed = 0
+        skipped = 0
+
         for veh_id in vehicles:
-            current_edge = traci.vehicle.getRoadID(veh_id)
-            destination = traci.vehicle.getRoute(veh_id)[-1]
-            if current_edge.startswith(":"):
-                continue
+
             try:
+
+                # Recupera il percorso attuale del veicolo.
+                route = traci.vehicle.getRoute(veh_id)
+
+                # Se il percorso non contiene edge vietati,
+                # non è necessario modificarlo.
+                if not any(edge in forbidden_edges for edge in route):
+                    continue
+
+                #recupera l'edge corrente
+                current_edge = traci.vehicle.getRoadID(veh_id)
+
+                # Recupera l'ultimo edge del percorso attuale.
+                destination = route[-1]
+
+                # Se il veicolo si trova su un edge interno
+                # all'incrocio, non è possibile modificarne
+                # il percorso in modo sicuro in questo momento.
+                if current_edge.startswith(":"):
+                    skipped += 1
+                    continue
+
+
+                #calcola un nuovo percorso alternativo
                 new_route = traci.simulation.findRoute(
                     current_edge,
                     destination,
                     vType=traci.vehicle.getTypeID(veh_id),
-                    routingMode=traci.ROUTING_MODE_AGGREGATED
+                    routingMode=tc.ROUTING_MODE_AGGREGATED
                 )
-                if new_route.edges:
-                    traci.vehicle.setRoute(veh_id, new_route.edges)
-            except traci.TraCIException:
-                pass
+
+                traci.vehicle.setRoute(
+                    veh_id,
+                    new_route.edges
+                )
+            except Exception as e:
+
+                print(
+                    f"[FIX_ROUTING] Errore veicolo {veh_id}: "
+                    f"{type(e).__name__}: {e}",
+                    flush=True
+                )
+
+
+       
 
     def set_malicious_tls(self, tls_ids):
         """Imposta un comportamento regolare malevolo per tutti i tls in tls_ids, durante l'intera simulazione
