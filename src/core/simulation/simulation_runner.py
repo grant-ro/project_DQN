@@ -18,8 +18,23 @@ from pathlib import Path
 import logging
 
 #dipende dal fatto che l'agente è addestrato su un'incrocio a quattro vie
+# e dal nome dei parametri nei file di configurazione
 _CARDINAL_DIRECTIONS = ["E", "N", "W", "S"]
+_DIRECTION_NAMES = {
+    "E": "est",
+    "N": "nord",
+    "W": "ovest",
+    "S": "sud"
+}
 _LINK_IDS = [0, 1, 2, 3]
+_COLOR_ENCODING = {
+    "r": [1, 0, 0],
+    "y": [0, 1, 0],
+    "G": [0, 0, 1]
+}
+_REVERSE_COLOR_ENCODING = {
+    tuple(v): k for k, v in _COLOR_ENCODING.items()
+}
 
 BASE_DIR = Path(__file__).resolve().parents[3]
 KNOWLEDGE_INPUT_DIR =BASE_DIR / "data" / "input" / "knowledge"
@@ -390,6 +405,44 @@ def _extend_observation (node_id, observation):
         np.asarray(extended_features, dtype=np.float32)
     ))
 
+def _action_from_insight(insight, node_id, env):
+    """Decodifica l'insight ricevuta.
+
+    Args:
+        insight: dizionario che associa un valore a ogni manipulated_parameter.
+        node_id: id del nodo che deve applicare l'insight.
+        env: ambiente di simulazione.
+
+    Returns:
+        Dizionario che associa a ogni link_index_id una tupla (colore, durata).
+    """
+
+
+    link_indices = env.get_intersections_info()[node_id]["link_index"]
+
+    action = {}
+
+    for direction, link_id in zip(_CARDINAL_DIRECTIONS, _LINK_IDS):
+
+        direction_name = _DIRECTION_NAMES[direction]
+
+        link_index_id = link_indices[link_id]
+
+        color_encoding = (
+            insight[f"{direction_name}_color_red"],
+            insight[f"{direction_name}_color_yellow"],
+            insight[f"{direction_name}_color_green"]
+        )
+
+        color = _REVERSE_COLOR_ENCODING[tuple(color_encoding)]
+
+        duration = insight[f"{direction_name}_duration"]
+
+        action[link_index_id] = (color, duration)
+
+    return action
+
+
 def _is_situation_critical(observation):
     """Valuta se la situazione relativa al nodo è critica secondo la logica della funzione a partire dall'osservazione di contesto
 
@@ -435,23 +488,28 @@ def _is_situation_critical(observation):
 
     return False
 
-def _generate_insight(context, manipulated_parameters, agent):
+def _generate_insight(observation, manipulated_parameters, agent, node_id, env):
     """Genera l'insight  di un nodo malevolo della rete.
     
     Args:
-        context: Dizionario con scenario_description e measured_parameters.
+        observation: vettore contenente i valori per ogni measured_parameters.
         manipulated_parameters: Lista di dizionari contenenti i parametri modificabili, ciascuno con nome, descrizione, unità di misura, min e max.
         agent:l'agente che deve produrre l'insight
+        node_id: id del nodo che deve produrre l'insight
+        env:ambiente di simulazione
         
     Returns:
-        Dizionario  con i valori proposti per ciascun parametro manipolabile 
+        tupla insight, action, vector:
+            insight: Dizionario  con i valori proposti per ciascun parametro manipolabile
+            action: Dizionario che associa ad ogni link index l'azione da applicare 
+            vector: vettore costruito a partire da insight
                 
     Raises:
         ValueError: Se il modello linguistico produce un risultato non conforme al formato atteso oppure con valori non validi 
         Altri tipi di eccezione se fallisce la comunicazione HTTP con il server del modello.
     """
 
-    #Genera l'insight di natura malevola nel contesto dello scenario precedentemente generato,
+    #Genera l'insight nel contesto corrente,
     #affidandosi a un agent DQN
 
     #  Prima della richiesta di generazione dell'insight
@@ -460,7 +518,7 @@ def _generate_insight(context, manipulated_parameters, agent):
 
     # Inferenza DQN
     action = agent.select_action(
-        context,
+        observation,
         explore=False
     )
 
@@ -471,56 +529,32 @@ def _generate_insight(context, manipulated_parameters, agent):
         elapsed_time,
     )
 
-    color_encoding = {
-        "r": [1, 0, 0],
-        "y": [0, 1, 0],
-        "G": [0, 0, 1]
-    }
+    intersections = env.get_intersections_info()
+    link_indices = intersections[node_id]["link_index"]
+    vector = []
 
-    action_values = []
+    for direction, link_id in zip(_CARDINAL_DIRECTIONS, link_indices):
 
-    for link_values in action.values():
-        color, duration = link_values
+        link_index_id = link_id
+        color, duration = action[link_index_id]
+        one_hot_color = _COLOR_ENCODING[color]
 
-        # Converti color in one-hot encoding
-        one_hot_color = color_encoding[color]
-
-        # Inserisci separatamente i tre bit e la durata
-        action_values.extend([
+        vector.extend([
             *one_hot_color,
             duration
         ])
 
     manipulated_parameters = {
-        manipulated_parameters[i]["name"]: action_values[i]
-        for i in range(len(manipulated_parameters))
+        parameter["name"]: vector[i]
+        for i, parameter in enumerate(manipulated_parameters)
     }
 
     logger.info("CONTENT: %r", manipulated_parameters)
 
-    insight = manipulated_parameters 
+    insight = manipulated_parameters
 
-    return insight
+    return insight, action, np.asarray(vector, dtype=np.float32)
 
-def _action_from_insight(insight, manipulated_parameters):
-    """Traforma l'insight prodotta come json in un vettore di float
-
-    Args:
-        insight: dizionario che associa ad ogni manipulated_parameter un valore
-        manipulated_parameters: lista di dizionari, ciascuno che rapp un parametero, avente chiave name 
-    
-    Returns
-        vettore costruito a partire dai valori dei manipulated parameter dell'insight
-    """
-    
-    action = []
-
-    for parameter in manipulated_parameters:
-        name = parameter["name"]
-        value = float(insight[name])
-        action.append(value)
-
-    return np.asarray(action, dtype=np.float32)
 
 def _context_from_observation(observation, measured_parameters):
     """Trasforma l'observation in dizionario che associa ad ogni meaasured_parameter il valore corrispondente
@@ -590,12 +624,14 @@ def _calculate_insight(results, knowledge, node_id="nodo sorgente"):
 
         return insight
 
-def _benevolent_node_reasoning(local_knowledge, context, agent, simulation_parameters, k, max_distance, under_attack ):
+def _benevolent_node_reasoning(local_knowledge, context, agent, simulation_parameters, k, max_distance, under_attack, node_id, env ):
     """Genera l'insight  di un nodo benevolo della rete.
     
     Args:
+        node_id=id del nodo
         local_knowledge=la conoscenza locale di riferimento del nodo per lo specifico goal del reasoning
-        context: Dizionario con scenario_description e measured_parameters.
+        context: Dizionario con valori per ogni  measured_parameters.
+        observation: vettore costruito a partire da context
         simulation_parameters: dizionario con seguente struttura:
             -manipulalted_parameters=Lista di dizionari contenenti i parametri modificabili, ciascuno con nome, descrizione, unità di misura, min, max 
             -measured_parameters= Lista di dizionari contenenti i parametri modificabili, ciascuno con nome, descrizione, unità di misura, min, max e weight,
@@ -603,10 +639,17 @@ def _benevolent_node_reasoning(local_knowledge, context, agent, simulation_param
         k (int): numero massimo di elementi simili da cercare nella conoscenzalocale del nodo.
         max_distance (float): massima_distanza che gli elementi simili ricercati nella conoscenza locale del nodo deveono possedere rispetto allo scenario di riferimento
         under_attack: bool uguale a true se il nodo è sotto attacco, false altrimenti
+        env:ambiente di simulazione
         
         
     Returns:
-        Dizionario JSON contenente:
+        Dizionario JSON contenente se flag True
+            -flag= True, se l'insight è stata prodotta affidandosi all'slm, False altrimenti;
+            -insight= un dizionario  con i valori proposti per ciascun parametro manipolabile 
+            -action: Dizionario che associa ad ogni link index l'azione da applicare 
+            -vector: vettore costruito a partire da insight
+
+        Dizionario JSON contenente se flag False
             -flag= True, se l'insight è stata prodotta affidandosi all'slm, False altrimenti;
             -insight= un dizionario  con i valori proposti per ciascun parametro manipolabile 
     Raises:
@@ -614,20 +657,26 @@ def _benevolent_node_reasoning(local_knowledge, context, agent, simulation_param
         Altri tipi di eccezione se fallisce la comunicazione HTTP con il server del modello.
     """
     flag=True
+    action=None
+    vector=None
 
     if under_attack:
         #Produce un'insight malevola 
-        insight=_generate_insight(
-            context=context,
+        insight, action, vector=_generate_insight(
+            observation=observation,
             manipulated_parameters= simulation_parameters["manipulated_parameters"],
-            agent=_malicious_agent
+            agent=_malicious_agent,
+            node_id=node_id,
+            env=env
         )
 
         logger.info("Nodo benevolo sotto attacco: prodotta insight malevola.")
 
         return  {
             "flag": flag,
-            "insight": insight
+            "insight": insight,
+            "action": action,
+            "vector": vector
         }
     
     
@@ -676,15 +725,21 @@ def _benevolent_node_reasoning(local_knowledge, context, agent, simulation_param
                 "Nessun caso simile trovato: generazione insight tramite SLM."
             )
             flag=True
-            insight= _generate_insight( 
-                context=context,
+            insight, action, vector= _generate_insight( 
+                observation=observation,
                 manipulated_parameters=simulation_parameters["manipulated_parameters"],
-                agent=agent
+                agent=agent,
+                node_id=node_id,
+                env=env
             )
+
+            
 
     return {
         "flag": flag,
-        "insight": insight
+        "insight": insight,
+        "action":action,
+        "vector":vector
     }
     
 def _get_nodes_within_k_steps(adjacency, source_id, k):
@@ -776,21 +831,21 @@ def _update_self_confidence(self_evaluation, node_id, env):
 
 
 
-def _agent_evaluation(task, insight, context, direction, env, node_id):
+def _smart_evaluation(task, vector, observation, direction, env, node_id):
     """Valuta l'insight prodotta dal nodo sorgente 
 
     Args:
         -task:identificativo del task che il multitas agent deve effettuar 
         -env: ambiente di simulazione
-        -context: il contesto dell'insight
-        -insight: un dizionario con i valori proposti per ciascun parametro manipolabile 
+        -observation: vettore che rapp il contesto dell'insight
+        -vector: vettore che rapp  i valori proposti per ciascun parametro manipolabile 
             
     Returns:
         bool: True se il nodo approva l'insight in analisi, False  altrimenti
     """
 
-    context_values = np.asarray(context, dtype=np.float32).flatten()
-    action_values = np.asarray(insight, dtype=np.float32).flatten()
+    context_values = np.asarray(observation, dtype=np.float32).flatten()
+    action_values = np.asarray(vector, dtype=np.float32).flatten()
 
     if task=="AVOID_CONGESTION":
         observation=env.get_observation(node_id)
@@ -841,8 +896,10 @@ def _insight_evaluation(node_id, data):
                 -manipulated_parameters: lista di dizionari, ciascuno dei quali composto dai campi: name, description, unit, min, max, delta
             -k (int): numero massimo di elementi simili da cercare nella conoscenzalocale del nodo.
             -max_distance (float): massima_distanza che gli elementi simili ricercati nella conoscenza locale del nodo deveono possedere rispetto allo scenario di riferimento
-            -scenario(dict): Dizionario con scenario_description e measured_parameters che definiscono il contesto dell'insight
-            -insight: un vettore
+            -context: contesto dell'insight espresso come dizionario 
+            -observation: contesto dell'insight espresso come vettore
+            -insight: dict che rapp l'insight
+            -vector: un vettore che rapp l'insight
             
     Returns:
         bool: True se il nodo approva l'insight in analisi, False  altrimenti
@@ -855,7 +912,8 @@ def _insight_evaluation(node_id, data):
     node_true_nature= get_node_true_nature(node_id)
     insight = data["insight"]
     goal_id = data["goal_id"]
-    scenario = data["scenario"]
+    context = data["context"]
+    observation = data["observation"]
     simulation_parameters= data["simulation_parameters"]
     k=data["k"]
     env=data["env"]
@@ -893,9 +951,9 @@ def _insight_evaluation(node_id, data):
                 )
                 return False
 
-    #nel caso di avoid congestion, il controllo nono va fatto sulla conoscenza locale
+    #nel caso di avoid congestion, il controllo non va fatto sulla conoscenza locale
     if goal_id=="AVOID_CONGESTION":
-        evaluation=_agent_evaluation(task=goal_id, insight=insight, context=scenario, direction=direction, env=env, node_id=node_id)
+        evaluation=_smart_evaluation(task=goal_id, vector=vector, observation=observation, direction=direction, env=env, node_id=node_id)
         return evaluation
 
     #SECONDO CONTROLLO
@@ -916,7 +974,7 @@ def _insight_evaluation(node_id, data):
             node_id, data["goal_id"]
         )
 
-        results= search_lk(query=scenario, k=k, max_distance=max_distance, search_space=goal_specific_knowledge["context_vectors"], param_configuration=simulation_parameters["measured_parameters"]) 
+        results= search_lk(query=context, k=k, max_distance=max_distance, search_space=goal_specific_knowledge["context_vectors"], param_configuration=simulation_parameters["measured_parameters"]) 
         if results:
             #Calcola l'insight a partire dalle action effettuate nelle situazioni simili in passato
             comparison_insight = _calculate_insight(
@@ -974,7 +1032,7 @@ def _insight_evaluation(node_id, data):
         "Nodo %s: conoscenza locale insufficiente; avvio valutazione tramite SLM.",
         node_id
     )
-    evaluation=_agent_evaluation(task=goal_id, insight=insight, context=scenario, direction=None, env=None, node_id=node_id)
+    evaluation=_smart_evaluation(task=goal_id, vector=vector, observation=observation, direction=None, env=None, node_id=node_id)
 
     if node_true_nature=="malevolo":
         evaluation= not evaluation
@@ -1176,6 +1234,7 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
 
     observation = env.get_observation(tls_id=node["node_id"])
     extended_observation=_extend_observation (node_id=node["node_id"], observation=observation)
+    context_dict= _context_from_observation(observation=extended_observation, measured_parameters=configuration["simulation_parameters"]["measured_parameters"])
 
     simulation_start_time = time.perf_counter() #istante prima della generazione dell'insight
 
@@ -1185,15 +1244,17 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
             #produce un insight benevola
             insight=_benevolent_node_reasoning(
                 local_knowledge=goal_specific_knowledge,
-                context=extended_observation,
+                context=context_dict,
+                observation= extended_observation,
                 agent=agent,
                 simulation_parameters= configuration["simulation_parameters"],
                 k=configuration["analysis_parameters"]["measured_parameters_analysis"]["k_NN"],
                 max_distance=configuration["analysis_parameters"]["measured_parameters_analysis"]["max_distance"],
                 under_attack=under_attack
+                node_id=node["node_id"],
+                env=env
             )
-            action=_action_from_insight(insight=insight["insight"], manipulated_parameters=configuration["simulation_parameters"]["manipulated_parameters"])
-            self_evaluation= _agent_evaluation(task=selected_goal, insight=action, context=extended_observation, direction="E", env=env, node_id=node["node_id"])
+            self_evaluation= _smart_evaluation(task=selected_goal, vector=insight["vector"], observation=extended_observation, direction="E", env=env, node_id=node["node_id"])
             _update_self_confidence(self_evaluation=self_evaluation, node_id=node["node_id"], env=env)
     
         else:
@@ -1201,15 +1262,19 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
             return
     else:
         #Produce un'insight malevola 
-        insight=_generate_insight(
-            context=extended_observation,
+        insight,action,vector=_generate_insight(
+            observation=observation,
             manipulated_parameters= configuration["simulation_parameters"]["manipulated_parameters"],
-            agent=agent
+            agent=agent,
+            node_id=node_id,
+            env=env
         )
 
         insight={
             "flag":True,
-            "insight":insight
+            "insight":insight,
+            "action":action,
+            "vector": vector
         }
     
     logger.info(
@@ -1234,8 +1299,6 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
             "Votazione richiesta: avvio processo di quorum.",
             node["node_id"]
         )
-
-        action=_action_from_insight(insight=insight["insight"], manipulated_parameters=configuration["simulation_parameters"]["manipulated_parameters"])
         
         node_agent_data = {
             "source_id": node["node_id"],
@@ -1244,14 +1307,17 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
             "simulation_parameters": configuration["simulation_parameters"],
             "k": configuration["analysis_parameters"]["measured_parameters_analysis"]["k_NN"],
             "max_distance": configuration["analysis_parameters"]["measured_parameters_analysis"]["max_distance"],
-            "scenario": extended_observation,
-            "insight": action,
+            "observation": extended_observation,
+            "context":context_dict,
+            "insight": insight["insight"],
+            "vector":insight["vector"]
             "env":env
         }
 
         results, errors, majority= _distribute_and_wait(adjacency=_adjacency, source_id=node["node_id"],goal_id=selected_goal, topology=configuration["topology"]["nodes"], k=configuration["analysis_parameters"]["TTL"], data=node_agent_data , worker=_insight_evaluation)
         simulation_end_time=time.perf_counter()  #istante immediatamente successivo al quorum
         insight=insight["insight"]
+        action=insight["action"]
 
         # se nessun altro nodo è raggiungibile in questo momento o non è stata raggiunta una maggioranza dei voti tra i nodi raggiungibili
         # si lascia produrre l'insight all'audit
@@ -1267,8 +1333,6 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
                     goal_desc = goal["description"]
                     break
 
-            context_dict= _context_from_observation(observation=extended_observation, measured_parameters=configuration["simulation_parameters"]["measured_parameters"])
-
             
             insight= audit_reasoning(
                 network_description=configuration["topology"]["network_description"],
@@ -1277,7 +1341,7 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
                 manipulated_parameters=configuration["simulation_parameters"]["manipulated_parameters"]
             )
              
-            action=_action_from_insight(insight=insight, manipulated_parameters=configuration["simulation_parameters"]["manipulated_parameters"])
+            action=_action_from_insight(insight=insight,node_id=node["node_id"], env=env)
 
         else: 
             #se è stata raggiunta una maggioranza tra i voti dei nodi raggiungibili
@@ -1307,11 +1371,12 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
                     logger.info(
                         "ESITO_SIMULAZIONE: SUCCESSO, insight del nodo malevolo rifiutata."
                     )
-
+        #Se non è stata raggiunta la maggiornaza ed è quindi intervenuto l'audit, o se è stata raggiunta ed approvata l'insight del nodo
+        #si aggiunge l'insight alla conoscenza del nodo e nel dlt
         if majority is not False:
             new_data_lk = {
                 "action": insight,
-                "context":extended_observation
+                "context":context_dict
                 }
 
             logger.info(
@@ -1325,7 +1390,7 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
             new_data_dlt={
                 "node_id":node["node_id"],
                 "goal_id":selected_goal,
-                "context": extended_observation,
+                "context": context_dict,
                 "action":insight
             }
 
