@@ -232,7 +232,8 @@
     malicious: "set_malicious",
     inert: "set_inert",
     attack: "set_under_attack",
-    identified: "identified_malicious"
+    identified_malicious: "identified_malicious",
+    identified_benevolent: "identified_benevolent"
   };
 
   const $ = id => document.getElementById(id);
@@ -589,7 +590,7 @@
     catch (error) { log(`Errore durante il caricamento della topologia: ${error.message}`, "error"); }
   });
 
-  socket.on(EVENTS.identified, data => {
+  socket.on(EVENTS.identified_malicious, data => {
     if (!state.running) return; // Ignora notifiche tardive quando la simulazione è ferma.
     const nodeId = data?.node_id ?? data?.id;
     if (nodeId === undefined || nodeId === null) {
@@ -609,6 +610,28 @@
       if (label) label.textContent = "Identificato come malevolo";
     }
     log(`Nodo ${nodeId}: ricevuto identified_malicious, LED impostato rosso.`, "warn");
+  });
+
+  socket.on(EVENTS.identified_benevolent, data => {
+    if (!state.running) return; // Ignora notifiche tardive quando la simulazione è ferma.
+    const nodeId = data?.node_id ?? data?.id;
+    if (nodeId === undefined || nodeId === null) {
+      log("Evento identified_benevolent ricevuto senza node_id.", "warn");
+      return;
+    }
+    const nodeState = state.nodeStates.get(String(nodeId));
+    if (!nodeState) {
+      log(`identified_benevolent: nodo ${nodeId} non presente nella topologia.`, "warn");
+      return;
+    }
+    nodeState.led = "green";
+    const led = document.querySelector(`[data-led-node="${CSS.escape(String(nodeId))}"]`);
+    if (led) {
+      led.className = "led green";
+      const label = led.nextElementSibling;
+      if (label) label.textContent = "Identificato come benevolo";
+    }
+    log(`Nodo ${nodeId}: ricevuto identified_benevolent, LED impostato verde.`, "warn");
   });
 
   log("Dashboard inizializzata: in attesa degli eventi Socket.IO.");

@@ -8,6 +8,8 @@
 !/data/input/config/**
 !/data/input/scenario/
 !/data/input/scenario/**
+!/data/input/knowledge/
+!/data/input/knowledge/**
 
 # MODELS: escludi tutti i modelli
 /models/

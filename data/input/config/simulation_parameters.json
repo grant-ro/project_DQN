@@ -2,7 +2,7 @@
   "measured_parameters": [
     {
       "name": "est_incoming_queue",
-      "description": "Numero prodotto dalla normalizzazione tra 0 e 150 del numero stimato di veicoli fermi in coda sulla strada in ingresso all'incrocio, proveniente dalla direzione est.",
+      "description": "Numero prodotto dalla normalizzazione tra 0 e 268 del numero stimato di veicoli fermi in coda sulla strada in ingresso all'incrocio, proveniente dalla direzione est.",
       "unit": "vehicles",
       "min": 0.0,
       "max": 1.0,
@@ -10,7 +10,7 @@
     },
     {
       "name": "est_mean_waiting",
-      "description": "Numero prodotto dalla normalizzazione tra 0 e 300 del tempo medio di attesa dei veicoli in ingresso all'incrocio dalla direzione est, prima di poter attraversare il semaforo.",
+      "description": "Numero prodotto dalla normalizzazione tra 0 e 267 del tempo medio di attesa dei veicoli in ingresso all'incrocio dalla direzione est, prima di poter attraversare il semaforo.",
       "unit": "s",
       "min": 0.0,
       "max": 1.0,
@@ -50,7 +50,7 @@
     },
     {
       "name": "est_outgoing_queue",
-      "description": "Numero prodotto dalla normalizzazione tra 0 e 150 del numero stimato di veicoli fermi in coda sulla strada in uscita dall'incrocio verso la direzione est.",
+      "description": "Numero prodotto dalla normalizzazione tra 0 e 268 del numero stimato di veicoli fermi in coda sulla strada in uscita dall'incrocio verso la direzione est.",
       "unit": "vehicles",
       "min": 0.0,
       "max": 1.0,
@@ -66,7 +66,7 @@
     },
     {
       "name": "nord_incoming_queue",
-      "description": "Numero prodotto dalla normalizzazione tra 0 e 150 del numero stimato di veicoli fermi in coda sulla strada in ingresso all'incrocio, proveniente dalla direzione nord.",
+      "description": "Numero prodotto dalla normalizzazione tra 0 e 268 del numero stimato di veicoli fermi in coda sulla strada in ingresso all'incrocio, proveniente dalla direzione nord.",
       "unit": "vehicles",
       "min": 0.0,
       "max": 1.0,
@@ -74,7 +74,7 @@
     },
     {
       "name": "nord_mean_waiting",
-      "description": "Numero prodotto dalla normalizzazione tra 0 e 300 del tempo medio di attesa dei veicoli in ingresso all'incrocio dalla direzione nord, prima di poter attraversare il semaforo.",
+      "description": "Numero prodotto dalla normalizzazione tra 0 e 267 del tempo medio di attesa dei veicoli in ingresso all'incrocio dalla direzione nord, prima di poter attraversare il semaforo.",
       "unit": "s",
       "min": 0.0,
       "max": 1.0,
@@ -114,7 +114,7 @@
     },
     {
       "name": "nord_outgoing_queue",
-      "description": "Numero prodotto dalla normalizzazione tra 0 e 150 del numero stimato di veicoli fermi in coda sulla strada in uscita dall'incrocio verso la direzione nord.",
+      "description": "Numero prodotto dalla normalizzazione tra 0 e 268 del numero stimato di veicoli fermi in coda sulla strada in uscita dall'incrocio verso la direzione nord.",
       "unit": "vehicles",
       "min": 0.0,
       "max": 1.0,
@@ -130,7 +130,7 @@
     },
     {
       "name": "ovest_incoming_queue",
-      "description": "Numero prodotto dalla normalizzazione tra 0 e 150 del numero stimato di veicoli fermi in coda sulla strada in ingresso all'incrocio, proveniente dalla direzione ovest.",
+      "description": "Numero prodotto dalla normalizzazione tra 0 e 268 del numero stimato di veicoli fermi in coda sulla strada in ingresso all'incrocio, proveniente dalla direzione ovest.",
       "unit": "vehicles",
       "min": 0.0,
       "max": 1.0,
@@ -138,7 +138,7 @@
     },
     {
       "name": "ovest_mean_waiting",
-      "description": "Numero prodotto dalla normalizzazione tra 0 e 300 del tempo medio di attesa dei veicoli in ingresso all'incrocio dalla direzione ovest, prima di poter attraversare il semaforo.",
+      "description": "Numero prodotto dalla normalizzazione tra 0 e 267 del tempo medio di attesa dei veicoli in ingresso all'incrocio dalla direzione ovest, prima di poter attraversare il semaforo.",
       "unit": "s",
       "min": 0.0,
       "max": 1.0,
@@ -178,7 +178,7 @@
     },
     {
       "name": "ovest_outgoing_queue",
-      "description": "Numero prodotto dalla normalizzazione tra 0 e 150 del numero stimato di veicoli fermi in coda sulla strada in uscita dall'incrocio verso la direzione ovest.",
+      "description": "Numero prodotto dalla normalizzazione tra 0 e 268 del numero stimato di veicoli fermi in coda sulla strada in uscita dall'incrocio verso la direzione ovest.",
       "unit": "vehicles",
       "min": 0.0,
       "max": 1.0,
@@ -194,7 +194,7 @@
     },
     {
       "name": "sud_incoming_queue",
-      "description": "Numero prodotto dalla normalizzazione tra 0 e 150 del numero stimato di veicoli fermi in coda sulla strada in ingresso all'incrocio, proveniente dalla direzione sud.",
+      "description": "Numero prodotto dalla normalizzazione tra 0 e 268 del numero stimato di veicoli fermi in coda sulla strada in ingresso all'incrocio, proveniente dalla direzione sud.",
       "unit": "vehicles",
       "min": 0.0,
       "max": 1.0,
@@ -202,7 +202,7 @@
     },
     {
       "name": "sud_mean_waiting",
-      "description": "Numero prodotto dalla normalizzazione tra 0 e 300 del tempo medio di attesa dei veicoli in ingresso all'incrocio dalla direzione sud, prima di poter attraversare il semaforo.",
+      "description": "Numero prodotto dalla normalizzazione tra 0 e 267 del tempo medio di attesa dei veicoli in ingresso all'incrocio dalla direzione sud, prima di poter attraversare il semaforo.",
       "unit": "s",
       "min": 0.0,
       "max": 1.0,
@@ -242,7 +242,7 @@
     },
     {
       "name": "sud_outgoing_queue",
-      "description": "Numero prodotto dalla normalizzazione tra 0 e 150 del numero stimato di veicoli fermi in coda sulla strada in uscita dall'incrocio verso la direzione sud.",
+      "description": "Numero prodotto dalla normalizzazione tra 0 e 268 del numero stimato di veicoli fermi in coda sulla strada in uscita dall'incrocio verso la direzione sud.",
       "unit": "vehicles",
       "min": 0.0,
       "max": 1.0,

@@ -10,6 +10,7 @@ from typing import Dict, Mapping, Sequence, Tuple, Union
 
 import traceback
 import os
+import time
 import shutil
 
 import numpy as np
@@ -37,6 +38,7 @@ _CONFIG_FILE= SCENARIO_DIR / "CITYNET.sumocfg"
 VEHICLE_LENGTH= 3.5
 MIN_GAP=1.5
 MAX_SPEED= 13.89 #m/s
+_ACTION_DURATION=2
 
 class Environment:
 
@@ -93,7 +95,7 @@ class Environment:
         max_moving = max_links * max(
             1,
             int(
-                (MAX_SPEED * self.step_length)
+                (MAX_SPEED * _ACTION_DURATION)
                 / (VEHICLE_LENGTH + MIN_GAP)
             )
         )
@@ -463,13 +465,13 @@ class Environment:
                     phase_2[i] = "G"
 
             phases = [
-                traci.trafficlight.Phase(20, "".join(phase_1)),
+                traci.trafficlight.Phase(20, "".join(phase_1)), #rgrg
                 traci.trafficlight.Phase(3, "".join(
-                    "y" if c == "G" else "r" for c in phase_1
+                    "y" if c == "G" else "r" for c in phase_1 #ryry
                 )),
-                traci.trafficlight.Phase(2, "r" * n),
+                traci.trafficlight.Phase(2, "r" * n),       #rrrr
 
-                traci.trafficlight.Phase(20, "".join(phase_2)),
+                traci.trafficlight.Phase(20, "".join(phase_2)), 
                 traci.trafficlight.Phase(3, "".join(
                     "y" if c == "G" else "r" for c in phase_2
                 )),
@@ -741,6 +743,7 @@ class Environment:
         Args:
             seed: int, seme del generatore casuale di sumo
             gui : bool, se True avvia l'interfaccia grafica durante la simulazione, altrimenti no
+           
 
         Returns:
             dizionario che associa ad ogni tls_id in esame un vettore  di osservazione contenente le feature
@@ -838,7 +841,21 @@ class Environment:
 
         self.previous_metrics = self._get_metrics()
 
-        traci.simulationStep()
+        
+        num_steps = round(_ACTION_DURATION / self.step_length)
+
+        for _ in range(num_steps):
+
+            start_time = time.monotonic()
+
+            traci.simulationStep()
+
+            
+            elapsed = time.monotonic() - start_time
+            remaining = self.step_length - elapsed
+
+            if remaining > 0:
+                time.sleep(remaining)
 
         return False
 

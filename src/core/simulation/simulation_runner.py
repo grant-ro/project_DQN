@@ -7,7 +7,7 @@ import traceback
 import random
 from core.simulation.local_knowledge_handler import init_local_knowledge, search_lk, add_knowledge
 from core.simulation.dlt_handler import init_dlt, search_dlt, add_record, get_dlt
-from core.simulation.audit import init_audit_parameters, init_audit_knowledge, get_node_known_nature, get_node_true_nature, audit_reasoning, audit_trust_evaluation, set_node_known_nature, set_node_true_nature
+from core.simulation.audit import init_audit, init_audit_parameters, init_audit_knowledge, get_node_known_nature, get_node_true_nature, audit_reasoning, audit_trust_evaluation, set_node_known_nature, set_node_true_nature
 from core.simulation.environment import Environment 
 from core.simulation.agent import DQNAgent,get_max_state_time
 from core.simulation.insight_evaluator import MultiTaskPredictor
@@ -248,7 +248,7 @@ def _setup_simulation(configuration, load_knowledge, env):
     
     """
 
-    global _local_knowledge, _adjacency, _inert_traffic_lights, _under_attack_traffic_lights, _self_confidence
+    global _local_knowledge, _adjacency, _inert_traffic_lights, _under_attack_traffic_lights, _self_confidence, _socketio
 
     #self_confidence
     _self_confidence = {
@@ -279,6 +279,7 @@ def _setup_simulation(configuration, load_knowledge, env):
     )
     
     #audit
+    init_audit(socketio=_socketio)
     init_audit_parameters(audit_parameters=configuration["analysis_parameters"]["audit_parameters"])
     nodes_nature = {
         node["node_id"]: "benevolo"
@@ -460,8 +461,8 @@ def _is_situation_critical(observation):
         return True
 
     # Soglie sulle feature normalizzate
-    QUEUE_THRESHOLD = 0.7 #più di 10 veicoli in attesa #per 150
-    WAITING_THRESHOLD = 0.25 #tempo medio di attesa maggiore di 75s #per 300
+    QUEUE_THRESHOLD = 0.011 #più di 3 veicoli in attesa #per 268
+    WAITING_THRESHOLD = 0.224 #tempo medio di attesa maggiore di 60s #per 267
     OCCUPANCY_THRESHOLD = 0.7 #più del 70% della via di uscita è occupata
 
     # Indici delle quattro direzioni
@@ -888,7 +889,12 @@ def _update_self_confidence(self_evaluation, node_id, env):
     ALPHA = 0.2 #dopo 4 valutazioni negative iniziali è già sotto 0.5
                 #maggiore peso al passato
 
+    logger.info(
+        F"Nodo {node_id}: esito self evaluation: {self_evaluation}"
+    )
+
     evaluation = int(self_evaluation)
+
 
     _self_confidence[node_id] = (
         ALPHA * evaluation
@@ -900,6 +906,10 @@ def _update_self_confidence(self_evaluation, node_id, env):
             node_id=node_id,
             new_nature="malevolo",
             env=env
+        )
+        
+        logger.info(
+            F"Nodo {node_id}: self_confidence insufficiente. Nodo identificato come malevolo"
         )
         _socketio.emit("identified_malicious", {
             "node_id": node_id
@@ -1190,6 +1200,9 @@ def _distribute_and_wait(adjacency, source_id, goal_id,topology, k, data, worker
 
         if goal_id not in node_goals.get(node, []):
             continue
+
+        if node in _inert_traffic_lights:
+            continue
         
         node_data = deepcopy(data)
         node_data["direction"] = direction
@@ -1346,8 +1359,9 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
             if not insight["flag"]:
                 action= _action_from_insight(insight["insight"], node_id=node["node_id"], env=env)
                 insight["vector"] = np.asarray(list(insight["insight"].values()), dtype=np.float32)
-            self_evaluation= _smart_evaluation(task=selected_goal, vector=insight["vector"], observation=extended_observation, direction="E", env=env, node_id=node["node_id"])
-            _update_self_confidence(self_evaluation=self_evaluation, node_id=node["node_id"], env=env)
+            if selected_goal!="AVOID_CONGESTION":
+                self_evaluation= _smart_evaluation(task=selected_goal, vector=insight["vector"], observation=extended_observation, direction="E", env=env, node_id=node["node_id"])
+                _update_self_confidence(self_evaluation=self_evaluation, node_id=node["node_id"], env=env)
            
     
         else:

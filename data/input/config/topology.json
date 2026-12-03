@@ -66,7 +66,7 @@
       "node_name": "Incrocio 06 - Nord",
       "node_goals": [
         "AVOID_CONGESTION",
-        "THROUGHPUT_ORIENTED"
+        "WAITING_ORIENTED"
       ]
     },
     {
@@ -74,7 +74,7 @@
       "node_name": "Incrocio 07 - Est",
       "node_goals": [
         "AVOID_CONGESTION",
-        "THROUGHPUT_ORIENTED"
+        "WAITING_ORIENTED"
       ]
     },
     {
@@ -82,7 +82,7 @@
       "node_name": "Incrocio 08 - Est",
       "node_goals": [
         "AVOID_CONGESTION",
-        "THROUGHPUT_ORIENTED"
+        "WAITING_ORIENTED"
       ]
     },
     {
@@ -90,7 +90,7 @@
       "node_name": "Incrocio 09 - Est",
       "node_goals": [
         "AVOID_CONGESTION",
-        "THROUGHPUT_ORIENTED"
+        "WAITING_ORIENTED"
       ]
     },
     {
@@ -98,7 +98,7 @@
       "node_name": "Incrocio 10 - Sud",
       "node_goals": [
         "AVOID_CONGESTION",
-        "TRAFFIC_BALANCING"
+        "WAITING_ORIENTED"
       ]
     },
     {
@@ -106,7 +106,7 @@
       "node_name": "Incrocio 11 - Sud",
       "node_goals": [
         "AVOID_CONGESTION",
-        "TRAFFIC_BALANCING"
+        "WAITING_ORIENTED"
       ]
     },
     {
@@ -114,28 +114,31 @@
       "node_name": "Incrocio 12 - Sud",
       "node_goals": [
         "AVOID_CONGESTION",
-        "TRAFFIC_BALANCING"
+        "WAITING_ORIENTED"
       ]
     },
     {
       "node_id": "N13",
       "node_name": "Incrocio 13 - Ovest",
       "node_goals": [
-        "AVOID_CONGESTION"
+        "AVOID_CONGESTION",
+        "WAITING_ORIENTED"
       ]
     },
     {
       "node_id": "N14",
       "node_name": "Incrocio 14 - Ovest",
       "node_goals": [
-        "AVOID_CONGESTION"
+        "AVOID_CONGESTION",
+        "WAITING_ORIENTED"
       ]
     },
     {
       "node_id": "N15",
       "node_name": "Incrocio 15 - Ovest",
       "node_goals": [
-        "AVOID_CONGESTION"
+        "AVOID_CONGESTION",
+        "WAITING_ORIENTED"
       ]
     }
   ],

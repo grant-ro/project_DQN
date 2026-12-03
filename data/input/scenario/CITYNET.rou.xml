@@ -2,14 +2,125 @@
 <routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
   <!-- Generated for CITYNET.net.xml. SUMO seed controls stochastic flow arrivals, vehicle classes and route choice. Simulation horizon: 600 s. -->
   <vTypeDistribution id="VTD_ALL">
-    <vType id="car" vClass="passenger" probability="0.68" accel="4.8" decel="2.6" emergencyDecel="4.5" length="4.5" minGap="1.5" maxSpeed="13.9" sigma="0.5" speedFactor="1" speedDev="0.1" carFollowModel="Krauss"/>
-    <vType id="motorcycle" vClass="motorcycle" probability="0.08" accel="7.0" decel="4.5" emergencyDecel="4.5" length="2.2" minGap="1.0" maxSpeed="16.7" sigma="0.6" speedFactor="1" speedDev="0.15" carFollowModel="Krauss"/>
-    <vType id="van" vClass="delivery" probability="0.09" accel="3.5" decel="2.5" emergencyDecel="4.5" length="6.0" minGap="1.8" maxSpeed="13.9" sigma="0.5" speedFactor="1" speedDev="0.12" carFollowModel="Krauss"/>
-    <vType id="truck" vClass="truck" probability="0.06" accel="1.6" decel="2.0" emergencyDecel="4.5" length="12.0" minGap="2.5" maxSpeed="11.1" sigma="0.5" speedFactor="1" speedDev="0.12" carFollowModel="Krauss"/>
-    <vType id="bus" vClass="bus" probability="0.05" accel="1.4" decel="2.0" emergencyDecel="4.5" length="12.0" minGap="2.5" maxSpeed="11.1" sigma="0.5" speedFactor="1" speedDev="0.1" carFollowModel="Krauss"/>
-    <vType id="ambulance" vClass="emergency" probability="0.015" accel="5.0" decel="4.5" emergencyDecel="4.5" length="6.0" minGap="1.5" maxSpeed="16.7" sigma="0.6" speedFactor="1" speedDev="0.08" carFollowModel="Krauss"/>
-    <vType id="police" vClass="emergency" probability="0.015" accel="5.5" decel="4.5" emergencyDecel="4.5" length="5.0" minGap="1.5" maxSpeed="16.7" sigma="0.6" speedFactor="1" speedDev="0.08" carFollowModel="Krauss"/>
-    <vType id="firetruck" vClass="emergency" probability="0.01" accel="1.8" decel="2.0" emergencyDecel="4.5" length="9.0" minGap="2.0" maxSpeed="13.9" sigma="0.5" speedFactor="1" speedDev="0.1" carFollowModel="Krauss"/>
+    <vType id="car"
+            vClass="passenger"
+            probability="0.68"
+            accel="3.0"
+            decel="4.5"
+            emergencyDecel="8.0"
+            length="4.5"
+            minGap="2.5"
+            tau="1.0"
+            maxSpeed="13.9"
+            sigma="0.3"
+            speedFactor="1"
+            speedDev="0.05"
+            carFollowModel="Krauss"/>
+
+      <vType id="motorcycle"
+            vClass="motorcycle"
+            probability="0.08"
+            accel="4.0"
+            decel="4.5"
+            emergencyDecel="8.0"
+            length="2.2"
+            minGap="1.5"
+            tau="1.0"
+            maxSpeed="16.7"
+            sigma="0.3"
+            speedFactor="1"
+            speedDev="0.05"
+            carFollowModel="Krauss"/>
+
+      <vType id="van"
+            vClass="delivery"
+            probability="0.09"
+            accel="2.5"
+            decel="4.0"
+            emergencyDecel="8.0"
+            length="6.0"
+            minGap="2.5"
+            tau="1.0"
+            maxSpeed="13.9"
+            sigma="0.3"
+            speedFactor="1"
+            speedDev="0.05"
+            carFollowModel="Krauss"/>
+
+      <vType id="truck"
+            vClass="truck"
+            probability="0.06"
+            accel="1.8"
+            decel="4.0"
+            emergencyDecel="8.0"
+            length="12.0"
+            minGap="3.0"
+            tau="1.0"
+            maxSpeed="11.1"
+            sigma="0.3"
+            speedFactor="1"
+            speedDev="0.05"
+            carFollowModel="Krauss"/>
+
+      <vType id="bus"
+            vClass="bus"
+            probability="0.05"
+            accel="1.8"
+            decel="4.0"
+            emergencyDecel="8.0"
+            length="12.0"
+            minGap="3.0"
+            tau="1.0"
+            maxSpeed="11.1"
+            sigma="0.3"
+            speedFactor="1"
+            speedDev="0.05"
+            carFollowModel="Krauss"/>
+
+      <vType id="ambulance"
+            vClass="emergency"
+            probability="0.015"
+            accel="3.5"
+            decel="5.0"
+            emergencyDecel="9.0"
+            length="6.0"
+            minGap="2.0"
+            tau="1.0"
+            maxSpeed="16.7"
+            sigma="0.3"
+            speedFactor="1"
+            speedDev="0.05"
+            carFollowModel="Krauss"/>
+
+      <vType id="police"
+            vClass="emergency"
+            probability="0.015"
+            accel="3.5"
+            decel="5.0"
+            emergencyDecel="9.0"
+            length="5.0"
+            minGap="2.0"
+            tau="1.0"
+            maxSpeed="16.7"
+            sigma="0.3"
+            speedFactor="1"
+            speedDev="0.05"
+            carFollowModel="Krauss"/>
+
+      <vType id="firetruck"
+            vClass="emergency"
+            probability="0.01"
+            accel="1.8"
+            decel="4.0"
+            emergencyDecel="8.0"
+            length="9.0"
+            minGap="3.0"
+            tau="1.0"
+            maxSpeed="13.9"
+            sigma="0.3"
+            speedFactor="1"
+            speedDev="0.05"
+            carFollowModel="Krauss"/>
   </vTypeDistribution>
   <routeDistribution id="RD_01">
     <route id="R_01_5_1" edges="ENTRY_01 L008_S2 L008_S3 L058 L056" probability="1"/>
@@ -143,55 +254,55 @@
 
   </routeDistribution>
   <!-- PERIODO P1: 0-120 s -->
-  <flow id="FLOW_01_P1" type="VTD_ALL" route="RD_01" begin="0" end="120" period="exp(15.385)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_02_P1" type="VTD_ALL" route="RD_02" begin="0" end="120" period="exp(24.291)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_03_P1" type="VTD_ALL" route="RD_03" begin="0" end="120" period="exp(27.149)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_04_P1" type="VTD_ALL" route="RD_04" begin="0" end="120" period="exp(40.134)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_05_P1" type="VTD_ALL" route="RD_05" begin="0" end="120" period="exp(43.956)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_06_P1" type="VTD_ALL" route="RD_06" begin="0" end="120" period="exp(17.751)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_07_P1" type="VTD_ALL" route="RD_07" begin="0" end="120" period="exp(29.777)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_08_P1" type="VTD_ALL" route="RD_08" begin="0" end="120" period="exp(20.513)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_09_P1" type="VTD_ALL" route="RD_09" begin="0" end="120" period="exp(22.514)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_10_P1" type="VTD_ALL" route="RD_10" begin="0" end="120" period="exp(34.188)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_11_P1" type="VTD_ALL" route="RD_11" begin="0" end="120" period="exp(25.641)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_12_P1" type="VTD_ALL" route="RD_12" begin="0" end="120" period="exp(31.830)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_13_P1" type="VTD_ALL" route="RD_13" begin="0" end="120" period="exp(41.958)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_14_P1" type="VTD_ALL" route="RD_14" begin="0" end="120" period="exp(48.583)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_15_P1" type="VTD_ALL" route="RD_15" begin="0" end="120" period="exp(19.231)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_01_P1" type="VTD_ALL" route="RD_01" begin="0" end="120" period="exp(40.385)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_02_P1" type="VTD_ALL" route="RD_02" begin="0" end="120" period="exp(64.291)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_03_P1" type="VTD_ALL" route="RD_03" begin="0" end="120" period="exp(72.149)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_04_P1" type="VTD_ALL" route="RD_04" begin="0" end="120" period="exp(100.134)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_05_P1" type="VTD_ALL" route="RD_05" begin="0" end="120" period="exp(110.956)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_06_P1" type="VTD_ALL" route="RD_06" begin="0" end="120" period="exp(50.751)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_07_P1" type="VTD_ALL" route="RD_07" begin="0" end="120" period="exp(80.777)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_08_P1" type="VTD_ALL" route="RD_08" begin="0" end="120" period="exp(54.513)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_09_P1" type="VTD_ALL" route="RD_09" begin="0" end="120" period="exp(60.514)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_10_P1" type="VTD_ALL" route="RD_10" begin="0" end="120" period="exp(88.188)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_11_P1" type="VTD_ALL" route="RD_11" begin="0" end="120" period="exp(64.641)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_12_P1" type="VTD_ALL" route="RD_12" begin="0" end="120" period="exp(80.830)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_13_P1" type="VTD_ALL" route="RD_13" begin="0" end="120" period="exp(110.958)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_14_P1" type="VTD_ALL" route="RD_14" begin="0" end="120" period="exp(120.583)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_15_P1" type="VTD_ALL" route="RD_15" begin="0" end="120" period="exp(54.231)" departLane="best" departSpeed="desired"/>
 
   <!-- PERIODO P2: 120-300 s -->
-  <flow id="FLOW_01_P2" type="VTD_ALL" route="RD_01" begin="120" end="300" period="exp(10.714)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_02_P2" type="VTD_ALL" route="RD_02" begin="120" end="300" period="exp(16.917)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_03_P2" type="VTD_ALL" route="RD_03" begin="120" end="300" period="exp(18.908)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_04_P2" type="VTD_ALL" route="RD_04" begin="120" end="300" period="exp(27.950)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_05_P2" type="VTD_ALL" route="RD_05" begin="120" end="300" period="exp(30.612)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_06_P2" type="VTD_ALL" route="RD_06" begin="120" end="300" period="exp(12.363)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_07_P2" type="VTD_ALL" route="RD_07" begin="120" end="300" period="exp(20.737)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_08_P2" type="VTD_ALL" route="RD_08" begin="120" end="300" period="exp(14.286)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_09_P2" type="VTD_ALL" route="RD_09" begin="120" end="300" period="exp(15.679)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_10_P2" type="VTD_ALL" route="RD_10" begin="120" end="300" period="exp(23.810)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_11_P2" type="VTD_ALL" route="RD_11" begin="120" end="300" period="exp(17.857)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_12_P2" type="VTD_ALL" route="RD_12" begin="120" end="300" period="exp(22.167)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_13_P2" type="VTD_ALL" route="RD_13" begin="120" end="300" period="exp(29.221)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_14_P2" type="VTD_ALL" route="RD_14" begin="120" end="300" period="exp(33.835)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_15_P2" type="VTD_ALL" route="RD_15" begin="120" end="300" period="exp(13.393)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_01_P2" type="VTD_ALL" route="RD_01" begin="120" end="300" period="exp(15.714)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_02_P2" type="VTD_ALL" route="RD_02" begin="120" end="300" period="exp(20.917)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_03_P2" type="VTD_ALL" route="RD_03" begin="120" end="300" period="exp(24.908)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_04_P2" type="VTD_ALL" route="RD_04" begin="120" end="300" period="exp(35.950)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_05_P2" type="VTD_ALL" route="RD_05" begin="120" end="300" period="exp(40.612)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_06_P2" type="VTD_ALL" route="RD_06" begin="120" end="300" period="exp(16.363)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_07_P2" type="VTD_ALL" route="RD_07" begin="120" end="300" period="exp(27.737)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_08_P2" type="VTD_ALL" route="RD_08" begin="120" end="300" period="exp(20.286)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_09_P2" type="VTD_ALL" route="RD_09" begin="120" end="300" period="exp(20.679)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_10_P2" type="VTD_ALL" route="RD_10" begin="120" end="300" period="exp(28.810)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_11_P2" type="VTD_ALL" route="RD_11" begin="120" end="300" period="exp(23.857)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_12_P2" type="VTD_ALL" route="RD_12" begin="120" end="300" period="exp(29.167)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_13_P2" type="VTD_ALL" route="RD_13" begin="120" end="300" period="exp(40.221)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_14_P2" type="VTD_ALL" route="RD_14" begin="120" end="300" period="exp(44.835)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_15_P2" type="VTD_ALL" route="RD_15" begin="120" end="300" period="exp(17.393)" departLane="best" departSpeed="desired"/>
 
   <!-- PERIODO P3: 300-420 s -->
-  <flow id="FLOW_01_P3" type="VTD_ALL" route="RD_01" begin="300" end="420" period="exp(8.451)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_02_P3" type="VTD_ALL" route="RD_02" begin="300" end="420" period="exp(13.343)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_03_P3" type="VTD_ALL" route="RD_03" begin="300" end="420" period="exp(14.913)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_04_P3" type="VTD_ALL" route="RD_04" begin="300" end="420" period="exp(22.045)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_05_P3" type="VTD_ALL" route="RD_05" begin="300" end="420" period="exp(24.145)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_06_P3" type="VTD_ALL" route="RD_06" begin="300" end="420" period="exp(9.751)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_07_P3" type="VTD_ALL" route="RD_07" begin="300" end="420" period="exp(16.356)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_08_P3" type="VTD_ALL" route="RD_08" begin="300" end="420" period="exp(11.268)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_09_P3" type="VTD_ALL" route="RD_09" begin="300" end="420" period="exp(12.367)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_10_P3" type="VTD_ALL" route="RD_10" begin="300" end="420" period="exp(18.779)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_11_P3" type="VTD_ALL" route="RD_11" begin="300" end="420" period="exp(14.085)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_12_P3" type="VTD_ALL" route="RD_12" begin="300" end="420" period="exp(17.484)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_13_P3" type="VTD_ALL" route="RD_13" begin="300" end="420" period="exp(23.047)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_14_P3" type="VTD_ALL" route="RD_14" begin="300" end="420" period="exp(26.686)" departLane="best" departSpeed="desired"/>
-  <flow id="FLOW_15_P3" type="VTD_ALL" route="RD_15" begin="300" end="420" period="exp(10.563)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_01_P3" type="VTD_ALL" route="RD_01" begin="300" end="420" period="exp(16.677)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_02_P3" type="VTD_ALL" route="RD_02" begin="300" end="420" period="exp(17.343)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_03_P3" type="VTD_ALL" route="RD_03" begin="300" end="420" period="exp(19.913)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_04_P3" type="VTD_ALL" route="RD_04" begin="300" end="420" period="exp(29.045)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_05_P3" type="VTD_ALL" route="RD_05" begin="300" end="420" period="exp(32.145)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_06_P3" type="VTD_ALL" route="RD_06" begin="300" end="420" period="exp(16.677)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_07_P3" type="VTD_ALL" route="RD_07" begin="300" end="420" period="exp(20.356)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_08_P3" type="VTD_ALL" route="RD_08" begin="300" end="420" period="exp(15.268)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_09_P3" type="VTD_ALL" route="RD_09" begin="300" end="420" period="exp(16.367)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_10_P3" type="VTD_ALL" route="RD_10" begin="300" end="420" period="exp(27.779)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_11_P3" type="VTD_ALL" route="RD_11" begin="300" end="420" period="exp(20.085)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_12_P3" type="VTD_ALL" route="RD_12" begin="300" end="420" period="exp(25.484)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_13_P3" type="VTD_ALL" route="RD_13" begin="300" end="420" period="exp(30.047)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_14_P3" type="VTD_ALL" route="RD_14" begin="300" end="420" period="exp(35.686)" departLane="best" departSpeed="desired"/>
+  <flow id="FLOW_15_P3" type="VTD_ALL" route="RD_15" begin="300" end="420" period="exp(15.563)" departLane="best" departSpeed="desired"/>
 
   <!-- PERIODO P4: 420-600 s -->
   <flow id="FLOW_01_P4" type="VTD_ALL" route="RD_01" begin="420" end="600" period="exp(13.636)" departLane="best" departSpeed="desired"/>
