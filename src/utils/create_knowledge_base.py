@@ -31,7 +31,7 @@ AGENTS=["avoid-congestion-only.pth","throughput-oriented.pth", "waiting-oriented
 
 DEFAULT_NUM = 50
 
-LINK_IDS = [0, 1, 2, 3] #dipende dal fatto che l'agente è addestrato su un'incrocio a quattro vie
+LINK_IDS = ["N", "E", "S", "O"] #dipende dal fatto che l'agente è addestrato su un'incrocio a quattro vie
 
 _adjacency = None
 _link_to_target=None
@@ -108,20 +108,19 @@ def transform_action(action, manipulated_parameters):
         "y": [0, 1, 0],
         "G": [0, 0, 1]
     }
+
+    DIRECTIONS = ["E", "N", "O", "S"] 
                 
     action_values = []
-                
-    for link_values in action.values():
-        color, duration = link_values
-                
-        # Converti color in one-hot encoding
+
+    for direction in DIRECTIONS:
+        color = action[direction]
+
+        # Converti il colore in one-hot encoding
         one_hot_color = color_encoding[color]
-                
-        # Inserisci separatamente i tre bit e la durata
-        action_values.extend([
-            *one_hot_color,
-            duration
-        ])
+
+        # Inserisci i tre bit nell'ordine geografico
+        action_values.extend(one_hot_color)
 
     manipulated_parameters = {
         manipulated_parameters[i]["name"]: action_values[i]

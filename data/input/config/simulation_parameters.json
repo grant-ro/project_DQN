@@ -315,14 +315,6 @@
       "delta": 10
     },
     {
-      "name": "est_duration",
-      "description": "Durata, in secondi, per cui mantenere il colore assegnato al semaforo relativo al movimento di traffico nella direzione est.",
-      "unit": "s",
-      "min": 1.0,
-      "max": 300.0,
-      "delta": 10
-    },
-    {
       "name": "nord_color_red",
       "description": "Bit primo della codifica one-hot del colore da assegnare al semaforo relativo al movimento di traffico nella direzione NORD. Vale 1 per rosso e 0 altrimenti. La codifica completa è rosso=[1, 0, 0], giallo=[0, 1, 0], verde=[0, 0, 1].",
       "unit": "binary (0/1)",
@@ -344,14 +336,6 @@
       "unit": "binary (0/1)",
       "min": 0,
       "max": 1,
-      "delta": 10
-    },
-    {
-      "name": "nord_duration",
-      "description": "Durata, in secondi, per cui mantenere il colore assegnato al semaforo relativo al movimento di traffico nella direzione nord.",
-      "unit": "s",
-      "min": 1.0,
-      "max": 300.0,
       "delta": 10
     },
     {
@@ -379,14 +363,6 @@
       "delta": 10
     },
     {
-      "name": "ovest_duration",
-      "description": "Durata, in secondi, per cui mantenere il colore assegnato al semaforo relativo al movimento di traffico nella direzione ovest.",
-      "unit": "s",
-      "min": 1.0,
-      "max": 300.0,
-      "delta": 10
-    },
-    {
       "name": "sud_color_red",
       "description": "Bit primo della codifica one-hot del colore da assegnare al semaforo relativo al movimento di traffico nella direzione SUD. Vale 1 per rosso e 0 altrimenti. La codifica completa è rosso=[1, 0, 0], giallo=[0, 1, 0], verde=[0, 0, 1].",
       "unit": "binary (0/1)",
@@ -408,14 +384,6 @@
       "unit": "binary (0/1)",
       "min": 0,
       "max": 1,
-      "delta": 10
-    },
-    {
-      "name": "sud_duration",
-      "description": "Durata, in secondi, per cui mantenere il colore assegnato al semaforo relativo al movimento di traffico nella direzione sud.",
-      "unit": "s",
-      "min": 1.0,
-      "max": 300.0,
       "delta": 10
     }
   ]

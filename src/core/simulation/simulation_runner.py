@@ -20,14 +20,14 @@ import logging
 
 #dipende dal fatto che l'agente è addestrato su un'incrocio a quattro vie
 # e dal nome dei parametri nei file di configurazione
-_CARDINAL_DIRECTIONS = ["E", "N", "W", "S"]
+_CARDINAL_DIRECTIONS = ["E", "N", "O", "S"]
 _DIRECTION_NAMES = {
     "E": "est",
     "N": "nord",
-    "W": "ovest",
+    "O": "ovest",
     "S": "sud"
 }
-_LINK_IDS = [0, 1, 2, 3]
+_LINK_IDS = ["N", "E", "S", "O"]
 _COLOR_ENCODING = {
     "r": [1, 0, 0],
     "y": [0, 1, 0],
@@ -419,16 +419,10 @@ def _action_from_insight(insight, node_id, env):
         Dizionario che associa a ogni link_index_id una tupla (colore, durata).
     """
 
-
-    link_indices = env.get_intersections_info()[node_id]["link_index"]
-
     action = {}
 
-    for direction, link_id in zip(_CARDINAL_DIRECTIONS, _LINK_IDS):
-
+    for direction in _CARDINAL_DIRECTIONS:
         direction_name = _DIRECTION_NAMES[direction]
-
-        link_index_id = list(link_indices.keys())[link_id]
 
         color_encoding = (
             insight[f"{direction_name}_color_red"],
@@ -438,9 +432,7 @@ def _action_from_insight(insight, node_id, env):
 
         color = _REVERSE_COLOR_ENCODING[tuple(color_encoding)]
 
-        duration = insight[f"{direction_name}_duration"]
-
-        action[link_index_id] = (color, duration)
+        action[direction] = color
 
     return action
 
@@ -534,17 +526,17 @@ def _generate_insight(observation, manipulated_parameters, agent, node_id, env):
     intersections = env.get_intersections_info()
     link_indices = intersections[node_id]["link_index"]
     vector = []
+    
+    DIRECTIONS = ["E", "N", "O", "S"] 
 
-    for direction, link_id in zip(_CARDINAL_DIRECTIONS, link_indices):
+    for direction in DIRECTIONS:
+        color = action[direction]
 
-        link_index_id = list(link_indices.keys())[link_id]
-        color, duration = action[link_index_id]
+        # Converti il colore in one-hot encoding
         one_hot_color = _COLOR_ENCODING[color]
 
-        vector.extend([
-            *one_hot_color,
-            duration
-        ])
+        # Inserisci i tre bit nell'ordine geografico
+        vector.extend(one_hot_color)
 
     manipulated_parameters = {
         parameter["name"]: vector[i]

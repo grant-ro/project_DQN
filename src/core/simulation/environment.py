@@ -658,10 +658,23 @@ class Environment:
             None
          """
 
-        for link_index, (color, duration) in action.items():
+        intersection = self.get_intersections_info()[tls_id]
 
-            # Imposta il colore del singolo collegamento.
-            self._set_signal(tls_id, link_index, color)   
+        # Ordine geografico dei link: Est, Nord, Ovest, Sud
+        directions = ["E", "N", "O", "S"]
+
+        # Associa ogni direzione al relativo link_index
+        direction_to_link = {
+            direction: link_index
+            for direction, link_index in zip(
+                directions,
+                intersection["link_index"].keys()
+            )
+        }
+
+        for direction, color in action.items():
+            link_index = direction_to_link[direction]
+            self._set_signal(tls_id, link_index, color)
 
     def _get_metrics(self):
         """ Restituisce tutte le informazioni utili sullo stato corrente della simulazione
@@ -951,21 +964,41 @@ class Environment:
         Returns:
             bool uguale a true se l'azione è valida, altrimenti false
         """
-        for link_index, (requested_color, duration) in action.items():
+        intersection = self.intersections[tls_id]
+        link_indices = list(intersection["link_index"].keys())
+
+        # Ordine geografico: Est, Nord, Ovest, Sud
+        directions = ["E", "N", "O", "S"]
+
+        # Associa ogni direzione al relativo link_index
+        direction_to_link = {
+            direction: link_index
+            for direction, link_index in zip(directions, link_indices)
+        }
+
+        # Converte l'azione da direzioni a link_index
+        indexed_action = {
+            direction_to_link[direction]: color
+            for direction, color in action.items()
+        }
+
+        # Verifica il passaggio da verde a rosso
+        for link_index, requested_color in indexed_action.items():
 
             current_color = (
-                self.episode["intersections"][tls_id][link_index]["signal_state"]
+                self.episode["intersections"][tls_id]
+                [link_index]["signal_state"]
             )
 
             if current_color == "G" and requested_color == "r":
                 return False
 
-        intersection = self.intersections[tls_id]
+        # Verifica i conflitti tra collegamenti attivi
         conflicts = intersection["conflicts"]
 
         active_links = {
             link_index
-            for link_index, (color, duration) in action.items()
+            for link_index, color in indexed_action.items()
             if color in ("G", "y")
         }
 

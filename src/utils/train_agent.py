@@ -231,8 +231,23 @@ def get_suboptimal_tls(env,actions, malicious_agents):
 
             if target_tls in malicious_agents:
 
+                intersection = env.get_intersections_info()[tls_id]
+
+                # Ordine geografico dei link: Est, Nord, Ovest, Sud
+                directions = ["E", "N", "O", "S"]
+
+                # Associa ogni link_index alla relativa direzione
+                link_to_direction = {
+                    link_index: direction
+                    for direction, link_index in zip(
+                        directions,
+                        intersection["link_index"].keys()
+                    )
+                }
+
                 # Recupera il colore impostato per questo link
-                color, duration = action[link_id]
+                direction = link_to_direction[link_id]
+                color = action[direction]
 
                 # Qualsiasi colore diverso da rosso è subottimo
                 if color != "r":
@@ -276,7 +291,7 @@ def calculate_rewards(env, collision_tls, unsafe_tls, suboptimal_tls, agents):
                 w_q = 2.0 #penalizza la crescita delle code in tutte le direzioni
                 w_w = 0.5 #penalizza la crescita dell'attesa  in tutte le direzioni
                 w_a = 1.0 #premia veicoli che hanno attraversato l'incrocio in tutte le direzioni
-                w_o= 2.0 #penalizza un'occupazione media elevata in uscita all'incrocio in tutte le direzioni 
+                w_o = 2.0 #penalizza un'occupazione media elevata in uscita all'incrocio in tutte le direzioni 
 
             case "THROUGHPUT_ORIENTED":
                 w_q = 1.0
@@ -503,11 +518,9 @@ def train(
         tls_id:{
             "goal":traffic_lights_and_goals[tls_id],
             "agent": DQNAgent(
-                link_ids=list(
-                env.intersections[tls_id]["link_index"].keys()
-            ),
-            observation_size=env.observation_size+env.num_links,
-            seed=seed + random.randint(0, 100000)
+                link_ids=["N", "E", "S", "O"],
+                observation_size=env.observation_size+env.num_links,
+                seed=seed + random.randint(0, 100000)
         )
         }
         for i, tls_id in enumerate(traffic_lights)

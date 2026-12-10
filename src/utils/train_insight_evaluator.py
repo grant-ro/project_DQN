@@ -1,9 +1,6 @@
 """
 Addestramento di una rete neurale Multi-Task da dataset JSON.
 
-
-}
-
 Convenzione output:
 1 = TRUE
 0 = FALSE
