@@ -304,7 +304,7 @@ with torch.no_grad():
             y_test,
             predictions,
             labels=[0, 1],
-            target_names=["TRUE (0)", "FALSE (1)"],
+            target_names=["FALSE (0)", "TRUE (1)"],
             zero_division=0
         ))
 
@@ -327,7 +327,7 @@ checkpoint = {
     },
     "max_features": max_features,
     "hidden_size": HIDDEN_SIZE,
-    "label_convention": {"0": "TRUE", "1": "FALSE"}
+    "label_convention": {"1": "TRUE", "0": "FALSE"}
 }
 
 torch.save(checkpoint, MODEL_FILE)
@@ -344,8 +344,8 @@ def predict(task_name, values):
         predict("TASK_A", [25.5, 100, 12])
 
     Restituisce:
-        0 = TRUE
-        1 = FALSE
+        1 = TRUE
+        0 = FALSE
     """
     if task_name not in prepared:
         raise ValueError(f"Task sconosciuto: {task_name}")
@@ -381,8 +381,8 @@ def predict(task_name, values):
     model.eval()
     with torch.no_grad():
         logit = model(x, task_name)
-        probability_false = torch.sigmoid(logit).item()
-        result = 1 if probability_false >= 0.5 else 0
+        probability_true = torch.sigmoid(logit).item()
+        result = 1 if probability_true >= 0.5 else 0
 
     return result
 
