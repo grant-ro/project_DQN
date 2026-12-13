@@ -337,7 +337,7 @@ if __name__ == "__main__":
     print("CREAZIONE KNOWLEDGE")
     print("=" * 55)
 
-    print("\nAvvio creazione knowledge per il training dell'insight evaluator \n")
+    print("\nAvvio creazione knowledge  \n")
 
     key,topology = config_loader.load_config_file(TOPOLOGY_FILE)
 
