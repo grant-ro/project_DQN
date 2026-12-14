@@ -613,7 +613,7 @@ python -m utils.create_knowledge_base
 
 | Parametro | Valore predefinito | Descrizione |
 |---|---:|---|
-| `--num` | `50` | Numero massimo di esperienze da generare. Deve essere maggiore di zero. |
+| `--num` | `50` | Numero massimo di esperienze da generare per goal. Deve essere maggiore di zero. |
 
 Ad esempio, per generare al massimo 100 esperienze:
 
@@ -621,24 +621,11 @@ Ad esempio, per generare al massimo 100 esperienze:
 python -m utils.create_knowledge_base --num 100
 ```
 
-Il numero indicato rappresenta il numero di iterazioni della procedura di generazione e, in condizioni normali, corrisponde al numero di elementi inseriti nella knowledge base.
+Il numero indicato rappresenta il numero di iterazioni della procedura di generazione per ogni goal e, in condizioni normali, corrisponde al numero di elementi inseriti nella knowledge base (a ogni iterazione l'agente osserva lo stato aggiornato della simulazione, producendo azioni in contesti che possono variare nel corso dell'esecuzione).
 La generazione può tuttavia terminare anticipatamente se la simulazione SUMO segnala il completamento della propria esecuzione.
 
 ## Procedura di generazione della conoscenza
-
-La generazione delle conosncenze ha un impianto iterativo. 
-A ogni iterazione vengono eseguite le seguenti operazioni:
-
-1. **Selezione del nodo:** viene selezionato casualmente un nodo tra quelli definiti in `topology.json`. Il relativo identificativo viene utilizzato come `node_id` dell'esperienza.
-2. **Selezione del goal:** tra i goal associati al nodo selezionato viene scelto casualmente quello rispetto al quale generare la conoscenza.
-3. **Selezione del modello:** in base al goal estratto viene individuato il corrispondente modello DQN specializzato.
-4. **Generazione dell'azione:** il modello selezionato riceve lo stato osservato dall'agente `N03` e produce un'azione mediante `select_action`, con `explore=False`. L'agente sfrutta quindi la propria politica appresa senza introdurre esplorazione casuale.
-5. **Costruzione del contesto:** il vettore di osservazione viene convertito in un dizionario che associa a ciascun `Measured Parameter` il relativo valore numerico.
-6. **Trasformazione dell'azione:** l'azione prodotta dal DQN viene convertita nella rappresentazione prevista dai `Manipulated Parameters`.
-7. **Registrazione dell'esperienza:** vengono associati il nodo selezionato, il goal, il contesto osservato e l'azione generata, ottenendo un nuovo elemento della knowledge base.
-8. **Aggiornamento della simulazione:** l'azione viene applicata al semaforo `N03` e la simulazione avanza di un passo. Il nuovo stato viene utilizzato come osservazione per l'iterazione successiva.
-
-In questo modo, le esperienze non vengono generate tutte a partire da un unico stato iniziale: a ogni iterazione l'agente osserva lo stato aggiornato della simulazione, producendo azioni in contesti che possono variare nel corso dell'esecuzione.
+La generazione delle conosncenze ha un impianto iterativo:
 La procedura consente quindi di raccogliere associazioni tra contesti e strategie differenti, utilizzando i modelli DQN specializzati in funzione dei goal selezionati.
 
 ## Output
