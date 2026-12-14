@@ -288,24 +288,9 @@ Salvare il file e uscire dall'editor:
 2. Premi Y per confermare di voler salvare
 3. Premi INVIO.
 
-Applicare le modifiche:
--fa rileggere a systemd le modifiche appena salvate.
--riavvia Ollama e applica la nuova variabile OLLAMA_MODELS al servizio.
-
+ D'ora in poi puoi avviare ollama quando ti serve:
 ```bash
-sudo systemctl daemon-reload
-sudo systemctl restart ollama
-```
-
-Ollama è ora attivo. D'ora in poi puoi:
-- Fermarlo quando hai finito:
-```bash
-sudo systemctl stop ollama
-```
-
-- Avviarlo nuovamente quando ti serve:
-```bash
-sudo systemctl start ollama
+ollama serve
 ```
 
 ### Qwen3.5:4b
