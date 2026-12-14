@@ -273,7 +273,7 @@ sudo systemctl edit ollama
 Bisogna quindi inserire nell'editor:
 ```text
 [Service]
-Environment="OLLAMA_MODELS=/workspace/project/models"
+Environment="OLLAMA_MODELS=/workspace/project_DQN/models"
 ```
 NOTA: 
 | Parametro | Funzione |
