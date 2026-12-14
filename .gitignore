@@ -1,6 +1,7 @@
 
 # DATA: includi config ed evaluation
 /data/*
+!/data/README.md
 !/data/input/
 
 /data/input/*
