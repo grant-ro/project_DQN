@@ -428,7 +428,7 @@ La simulazione è stat suddivisa in quattro periodi, ciascuno caratterizzato da 
 | P3 | 300–420 s | 150 s | Elevata-Moderata |
 | P4 | 420–600 s | 200 s | Moderata |
 
-Questa configurazione permette di simulare condizioni di traffico dinamiche: inizialmente il flusso è elevato, poi è più contenuto, ritorna ad essere elevato moderatamente nel terzo periodo e diminuisce di nuovo nell'ultimo. In particolare il primo e ultimo periodo hanno flussi di veicoli più variegati per distribuzione. La scelta di intensità differenti consente di valutare il comportamento degli agenti in condizioni di carico diverse, comprese quelle potenzialmente critiche.
+Questa configurazione permette di simulare condizioni di traffico dinamiche: inizialmente il flusso è elevato, poi è più contenuto, ritorna ad essere elevato moderatamente nel terzo periodo e diminuisce di nuovo nell'ultimo. La scelta di intensità differenti consente di valutare il comportamento degli agenti in condizioni di carico diverse, comprese quelle potenzialmente critiche.
 
 **Come avviene effettivamente la generazione dei veicoli**
 Durante la simulazione, SUMO gestisce autonomamente la generazione dei veicoli sulla base delle definizioni `flow`. Per ciascun flusso:
