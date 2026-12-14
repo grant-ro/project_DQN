@@ -5,6 +5,7 @@ from core.simulation.environment import Environment
 from core.simulation.agent import DQNAgent, get_max_state_time
 from utils.train_agent import set_seed, build_adjacency,build_link_to_target
 import core.config_loader as config_loader
+from core.simulation.insight_evaluator import MultiTaskPredictor
 import numpy as np
 import random
 import os
@@ -148,7 +149,7 @@ def _context_from_observation(observation, measured_parameters):
     return context
 
 def create_knowledge(num, topology, simulation_parameters):
-    """Crea la conoscenza 
+    """Crea la conoscenza,  Genera num campioni per ciascun goal.
 
     Args:
         num: numero di conoscenze che devono essere creati 
@@ -167,6 +168,11 @@ def create_knowledge(num, topology, simulation_parameters):
     "node_goals"deve essere formata da elementi che hanno un valore che esiste in "goal_id"
         simulation_parameters
 
+    Per tutti i goal tranne AVOID_CONGESTION:
+        - valuta il campione con InsightEvaluator;
+        - accetta il campione solo se predict() restituisce 1.
+
+    AVOID_CONGESTION viene generato ma non valutato.
 
     Returns
         lista di dizionari, aventi tutta la seguente struttura:
@@ -177,16 +183,22 @@ def create_knowledge(num, topology, simulation_parameters):
     """
     models = {}
 
+    # Caricamento dei quattro DQN
     for goal, agent_name in zip(GOALS, AGENTS):
         agent = DQNAgent(
-                link_ids=LINK_IDS,
-                observation_size=8 * len(LINK_IDS) + len(LINK_IDS) 
-            )
-        
-        agent.load(MODEL_DIR/agent_name)
+            link_ids=LINK_IDS,
+            observation_size=8 * len(LINK_IDS) + len(LINK_IDS)
+        )
+
+        agent.load(MODEL_DIR / agent_name)
         agent.policy_net.eval()
 
         models[goal] = agent
+
+    # Caricamento Insight Evaluator
+    insight_evaluator = MultiTaskPredictor(
+        model_path= MODEL_DIR/"insight_evaluator.pth"
+    )
 
     seed = random.randint(0, 100000)
     set_seed(seed)
@@ -199,6 +211,16 @@ def create_knowledge(num, topology, simulation_parameters):
     )
 
     knowledge = []
+
+    # Statistiche
+    stats = {
+        goal: {
+            "generated": 0,
+            "accepted": 0,
+            "rejected": 0
+        }
+        for goal in GOALS
+    }
 
     observations = env.start_simulation(seed=seed)
 
@@ -214,64 +236,152 @@ def create_knowledge(num, topology, simulation_parameters):
         malicious_agents=malicious_agents
     )
 
+    # Goal che devono essere valutati dall'Insight Evaluator
+    goals_to_evaluate = [
+        goal for goal in GOALS
+        if goal != "AVOID_CONGESTION"
+    ]
+
     try:
 
         for step in range(1, num + 1):
 
-            print(f"Esecuzione step n: {step}")
+            print(f"\nRound {step}/{num}")
 
-            node = random.choice(topology["nodes"])
-            node_id = node["node_id"]
-            goal_id = random.choice(node["node_goals"])
-            
-            model = models[goal_id]
+            # Genera un campione per ogni goal
+            for goal_id in GOALS:
 
-            own_context = observations["N03"] 
+                # Seleziona un nodo compatibile con il goal
+                valid_nodes = [
+                    node for node in topology["nodes"]
+                    if goal_id in node["node_goals"]
+                ]
 
-            action = model.select_action(
-                own_context,
-                explore=False
-            )
+                if not valid_nodes:
+                    raise ValueError(
+                        f"Nessun nodo supporta il goal {goal_id}"
+                    )
 
-            action_transformed=transform_action(action=action, manipulated_parameters=simulation_parameters["manipulated_parameters"])
-            context_transformed=_context_from_observation(observation=own_context, measured_parameters=simulation_parameters["measured_parameters"])
+                node = random.choice(valid_nodes)
+                node_id = node["node_id"]
 
-            current_knowledge = {
-                "node_id": node_id,
-                "goal_id": goal_id,
-                "context": context_transformed,
-                "action": action_transformed
-            }
+                # Seleziona il DQN corrispondente
+                model = models[goal_id]
 
-            knowledge.append(current_knowledge)
-            
-            # Salva l'azione che verrà applicata
-            actions= {"N03": action}
+                own_context = observations["N03"]
 
-            next_observations, terminated = env.step(actions)
+                # Generazione dell'azione
+                action = model.select_action(
+                    own_context,
+                    explore=False
+                )
+
+                # Trasformazione di context e action
+                action_transformed = transform_action(
+                    action=action,
+                    manipulated_parameters=simulation_parameters[
+                        "manipulated_parameters"
+                    ]
+                )
+
+                context_transformed = _context_from_observation(
+                    observation=own_context,
+                    measured_parameters=simulation_parameters[
+                        "measured_parameters"
+                    ]
+                )
+
+                current_knowledge = {
+                    "node_id": node_id,
+                    "goal_id": goal_id,
+                    "context": context_transformed,
+                    "action": action_transformed
+                }
+
+                stats[goal_id]["generated"] += 1
+
+                # Valutazione con Insight Evaluator
+                if goal_id in goals_to_evaluate:
+
+                    # L'ordine delle feature deve coincidere
+                    # esattamente con quello usato nel training.
+                    features = (
+                        list(context_transformed.values()) +
+                        list(action_transformed.values())
+                    )
+
+                    prediction = insight_evaluator.predict(
+                        task_name=goal_id,
+                        values=features
+                    )
+
+                    if prediction == 1:
+                        knowledge.append(current_knowledge)
+                        stats[goal_id]["accepted"] += 1
+
+                        print(
+                            f"{goal_id}: campione ACCETTATO"
+                        )
+
+                    else:
+                        stats[goal_id]["rejected"] += 1
+
+                        print(
+                            f"{goal_id}: campione RIFIUTATO"
+                        )
+
+                else:
+                    # AVOID_CONGESTION non viene valutato
+                    knowledge.append(current_knowledge)
+                    stats[goal_id]["accepted"] += 1
+
+                    print(
+                        f"{goal_id}: campione inserito senza valutazione"
+                    )
+
+                # Applica l'azione alla simulazione
+                actions = {"N03": action}
+
+                next_observations, terminated = env.step(actions)
+
+                if terminated:
+                    print("Simulazione terminata.")
+                    break
+
+                next_observations = extend_observations(
+                    env=env,
+                    observations=next_observations,
+                    malicious_agents=malicious_agents
+                )
+
+                observations = next_observations
+
+                malicious_agents = get_malicious_agents(
+                    agents_id=traffic_lights,
+                    episode=step,
+                    num_links=env.num_links
+                )
 
             if terminated:
                 break
 
-            next_observations = extend_observations(
-                env=env,
-                observations=next_observations,
-                malicious_agents=malicious_agents
-            )
-
-            observations = next_observations
-
-            malicious_agents = get_malicious_agents(
-                agents_id=traffic_lights,
-                episode=step,
-                num_links=env.num_links
-            )
-
     finally:
         env.end_simulation()
 
-    return knowledge
+    # Report finale
+    print("\n" + "=" * 55)
+    print("RISULTATI GENERAZIONE KNOWLEDGE")
+    print("=" * 55)
 
+    for goal in GOALS:
+        print(f"\nGoal: {goal}")
+        print(f"  Generati:  {stats[goal]['generated']}")
+        print(f"  Accettati: {stats[goal]['accepted']}")
+        print(f"  Rifiutati: {stats[goal]['rejected']}")
+
+    print("\nTotale conoscenze finali:", len(knowledge))
+
+    return knowledge
 
 
 
@@ -325,7 +435,7 @@ if __name__ == "__main__":
         "--num",
         type=int,
         default=DEFAULT_NUM,
-        help="Numero di conoscenze totali"
+        help="Numero di conoscenze prodotte per ogni goal"
     )
 
     args = parser.parse_args()

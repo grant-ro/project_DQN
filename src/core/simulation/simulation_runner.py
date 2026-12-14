@@ -878,7 +878,7 @@ def _update_self_confidence(self_evaluation, node_id, env):
     """
     global _self_confidence
 
-    ALPHA = 0.2 #dopo 4 valutazioni negative iniziali è già sotto 0.5
+    ALPHA = 0.1 #dopo 8 valutazioni negative iniziali è già sotto 0.5
                 #maggiore peso al passato
 
     logger.info(
@@ -919,7 +919,7 @@ def _smart_evaluation(task, vector, observation, direction, env, node_id):
         -vector: vettore che rapp  i valori proposti per ciascun parametro manipolabile 
             
     Returns:
-        bool: True se il nodo approva l'insight in analisi, False  altrimenti
+        int: 1 se il nodo approva l'insight in analisi, 0  altrimenti
     """
 
     context_values = np.asarray(observation, dtype=np.float32).flatten()
@@ -1129,7 +1129,7 @@ def _insight_evaluation(node_id, data):
         "Nodo %s: valutazione SLM completata. Esito: %s.",
         node_id, evaluation
     )
-    return evaluation
+    return bool(evaluation)
 
 def _distribute_and_wait(adjacency, source_id, goal_id,topology, k, data, worker):
     """Distribuisce un'attività ai nodi raggiungibili entro k passi e attende
