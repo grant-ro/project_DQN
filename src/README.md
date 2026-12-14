@@ -575,9 +575,9 @@ dove:
 
 - SC_t rappresenta il livello di fiducia precedente;
 - E_t rappresenta l'esito della valutazione corrente: vale 1 se l'insight viene approvato e 0 se viene rifiutato;
-- alpha è il coefficiente di aggiornamento, impostato a 0.2.
+- alpha è il coefficiente di aggiornamento, impostato a 0.1.
 
-In questo modo, il risultato della valutazione più recente contribuisce per il 20% al nuovo valore, mentre il livello di fiducia precedente mantiene un peso dell'80%. Il meccanismo consente quindi di considerare l'intera storia delle valutazioni, attribuendo maggiore importanza alle osservazioni più recenti senza eliminare immediatamente l'informazione accumulata in precedenza.
+In questo modo, il risultato della valutazione più recente contribuisce per il 10% al nuovo valore, mentre il livello di fiducia precedente mantiene un peso dell'90%. Il meccanismo consente quindi di considerare l'intera storia delle valutazioni, attribuendo maggiore importanza alle osservazioni più recenti senza eliminare immediatamente l'informazione accumulata in precedenza.
 
 Se il valore di `self_confidence` scende al di sotto del 50%, il nodo segnala all'Audit un sospetto sulla propria natura malevola. L'Audit considera la segnalazione e comunica agli altri nodi che l'agente è da trattare come malevolo.
 
