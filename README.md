@@ -284,9 +284,9 @@ NOTA:
 | '/workspace/project/models` | È il percorso della cartella in cui vogliamo conservare i modelli. |
 
 Salvare il file e uscire dall'editor:
-1.	Premi CTRL + O (salva).
-2.	Premi INVIO per confermare.
-3.	Premi CTRL + X per uscire.
+1. Premi CTRL + X per uscire.
+2. Premi Y per confermare di voler salvare
+3. Premi INVIO.
 
 Applicare le modifiche:
 -fa rileggere a systemd le modifiche appena salvate.
