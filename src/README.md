@@ -606,8 +606,18 @@ Quando viene avviata una **Long Simulation**, l'interfaccia mostra un pannello d
 - **Malevolo:** il nodo assume il comportamento previsto per gli scenari di attacco malevolo.
 
 Tutti i nodi vengono inizializzati in modalità `Inerte`. L'utente può quindi attivare progressivamente il comportamento intelligente solo sugli agenti desiderati, controllando il numero di nodi che eseguono i processi di ragionamento. Questa possibilità consente di adattare il carico computazionale alle risorse disponibili e di mantenere fluida la simulazione.
+Per ciascun nodo configurato in modalità `Benevolo` è inoltre possibile abilitare o disabilitare un attacco informatico. 
 
-Per ciascun nodo configurato in modalità `Benevolo` è inoltre possibile abilitare o disabilitare un attacco informatico. L'interfaccia mostra lo stato dell'attacco attraverso un indicatore visivo: rosso quando il nodo è sotto attacco e verde quando non è sotto attacco oppure quando l'attacco è stato riconosciuto dal sistema.
+Ogni nodo della topologia è associato a un indicatore luminoso (LED) che rappresenta il suo stato durante la simulazione. L'indicatore può assumere tre stati:
+- **Grigio (spento):** la simulazione non è attiva. All'avvio della simulazione, il LED viene impostato su verde per tutti i nodi, previa conferma del backend.
+- **Verde:** il nodo è attualmente coinvolto nella simulazione oppure è stato identificato come benevolo dal backend.
+- **Rosso:** il nodo è stato identificato come malevolo dal backend.
+
+Il colore del LED **non dipende direttamente dalla Natura assegnata manualmente al nodo (inerte, benevolo o malevolo)**. Tali informazioni vengono gestite separatamente. Il colore riflette esclusivamente lo stato iniziale di simulazione e le successive notifiche di identificazione ricevute dal backend:
+- `identified_malicious`: imposta il LED del nodo interessato su rosso.
+- `identified_benevolent`: imposta il LED del nodo interessato su verde.
+
+Quando viene arrestata la simulazione, previa conferma del backend, tutti i LED vengono riportati allo stato grigio, indipendentemente dal colore precedente.
 
 L'interfaccia permette così di modificare dinamicamente la configurazione degli scenari e di osservare il comportamento degli agenti, rendendo possibile analizzare l'effetto dei diversi attacchi e dei meccanismi di difesa durante l'esecuzione della simulazione.
 
