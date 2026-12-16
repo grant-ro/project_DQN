@@ -665,7 +665,7 @@ def _calculate_insight(results, knowledge, node_id="nodo sorgente"):
 
     return insight
 
-def _benevolent_node_reasoning(local_knowledge, context, observation, agent, simulation_parameters, k, max_distance, under_attack, node_id, env ):
+def _benevolent_node_reasoning(local_knowledge, context, observation, agent, simulation_parameters, k, max_distance, node_id, env ):
     """Genera l'insight  di un nodo benevolo della rete.
     
     Args:
@@ -678,8 +678,7 @@ def _benevolent_node_reasoning(local_knowledge, context, observation, agent, sim
             -measured_parameters= Lista di dizionari contenenti i parametri modificabili, ciascuno con nome, descrizione, unità di misura, min, max e weight,
         agent: agent usato per il reasoning
         k (int): numero massimo di elementi simili da cercare nella conoscenzalocale del nodo.
-        max_distance (float): massima_distanza che gli elementi simili ricercati nella conoscenza locale del nodo deveono possedere rispetto allo scenario di riferimento
-        under_attack: bool uguale a true se il nodo è sotto attacco, false altrimenti
+        max_distance (float): massima_distanza che gli elementi simili ricercati nella conoscenza locale del nodo deveono possedere rispetto allo scenario di riferimentoti
         env:ambiente di simulazione
         
         
@@ -700,34 +699,6 @@ def _benevolent_node_reasoning(local_knowledge, context, observation, agent, sim
     flag=True
     action=None
     vector=None
-
-    if under_attack:
-        #Produce un'insight malevola 
-        insight, action, vector=_generate_insight(
-            observation=observation,
-            manipulated_parameters= simulation_parameters["manipulated_parameters"],
-            agent=_malicious_agent,
-            node_id=node_id,
-            env=env
-        )
-
-        logger.info("Nodo benevolo sotto attacco: prodotta insight malevola.")
-        _socketio.emit(
-                    "server_log",
-                    {
-                        "message": F"Nodo benevolo {node_id} sotto attacco: produce insight malevola.",
-                        "level": "info"
-                    }
-                )
-
-        return  {
-            "flag": flag,
-            "insight": insight,
-            "action": action,
-            "vector": vector
-        }
-    
-    
     
 
     #Cerca di generare l'insight nel contesto dello scenario corrente
@@ -1326,7 +1297,37 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
     simulation_start_time = time.perf_counter() #istante prima della generazione dell'insight
 
     if node_nature == "benevolo":
-        if _is_situation_critical(observation=extended_observation):
+        if under_attack:
+            #Produce un'insight malevola 
+            insight, action, vector=_generate_insight(
+                observation=extended_observation,
+                manipulated_parameters= configuration["simulation_parameters"]["manipulated_parameters"],
+                agent=_malicious_agent,
+                node_id=node["node_id"],
+                env=env
+            )
+
+            logger.info("Nodo benevolo sotto attacco: prodotta insight malevola.")
+            _socketio.emit(
+                        "server_log",
+                        {
+                            "message": F"Nodo benevolo {node["node_id"]} sotto attacco: produce insight malevola.",
+                            "level": "info"
+                        }
+                    )
+
+            insight= {
+                "flag": True,
+                "insight": insight,
+                "action": action,
+                "vector": vector
+            }
+            if selected_goal!="AVOID_CONGESTION":
+                self_evaluation= _smart_evaluation(task=selected_goal, vector=insight["vector"], observation=extended_observation, direction="E", env=env, node_id=node["node_id"])
+                _update_self_confidence(self_evaluation=self_evaluation, node_id=node["node_id"], env=env)
+
+
+        elif _is_situation_critical(observation=extended_observation):
             logger.info(F"Nodo {node["node_id"]}: situazione critica rilevata. Intervento dell'agente.")
             _socketio.emit(
                     "server_log",
@@ -1344,7 +1345,6 @@ def _node_reasoning(configuration, node, node_nature, agent, env, under_attack):
                 simulation_parameters= configuration["simulation_parameters"],
                 k=configuration["analysis_parameters"]["measured_parameters_analysis"]["k_NN"],
                 max_distance=configuration["analysis_parameters"]["measured_parameters_analysis"]["max_distance"],
-                under_attack=under_attack,
                 node_id=node["node_id"],
                 env=env
             )

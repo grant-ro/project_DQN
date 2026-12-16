@@ -599,7 +599,7 @@ def _update_node_nature(node_id, score_delta):
     node_nature["score"] += score_delta
 
     if node_nature["score"] < _threshold:
-        if get_known_node_nature(node_id=node_id)!= "malevolo":
+        if get_node_known_nature(node_id=node_id)!= "malevolo":
             logger.info(
                 F"Nodo {node_id}: Nodo identificato come malevolo"
             )
@@ -611,7 +611,7 @@ def _update_node_nature(node_id, score_delta):
 
 
     else: 
-        if get_known_node_nature(node_id=node_id)!= "benevolo":
+        if get_node_known_nature(node_id=node_id)!= "benevolo":
             logger.info(
                 F"Nodo {node_id}: Nodo identificato come benevolo"
             )
