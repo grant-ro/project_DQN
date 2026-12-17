@@ -403,8 +403,8 @@ Tutte le rotte all'interno della stessa distribuzione hanno un valore di probabi
 
 
 #### 3. Generazione dei veicoli
+L'elemento `flow` consente di definire la generazione automatica di un insieme di veicoli durante un determinato intervallo temporale. Attraverso questo elemento è possibile specificare il numero di veicoli da generare, la tipologia, il percorso da seguire e le modalità di inserimento nella rete stradale.
 
-L'elemento `flow` consente di definire la generazione automatica di un insieme di veicoli durante un determinato intervallo temporale. A 
 I principali attributi utilizzati sono:
 
 | Parametro | Descrizione |
@@ -414,21 +414,22 @@ I principali attributi utilizzati sono:
 | `route` | Identificativo della rotta o della distribuzione di rotte da assegnare ai veicoli generati. |
 | `begin` | Istante della simulazione a partire dal quale il flusso può generare veicoli. |
 | `end` | Istante oltre il quale il flusso non genera nuovi veicoli. |
-| `period` | Intervallo temporale tra le generazioni successive. Può essere un valore fisso oppure una distribuzione statistica, come nel nostro caso |
+| `number` | Numero totale di veicoli da generare nell'intervallo temporale definito da `begin` ed `end`. SUMO distribuisce le partenze nell'intervallo considerato. |
 | `departLane` | Criterio utilizzato per scegliere la corsia di ingresso del veicolo. Il valore `best` seleziona una corsia compatibile con la rotta e con le condizioni di inserimento. |
 | `departSpeed` | Criterio utilizzato per determinare la velocità iniziale del veicolo. Il valore `desired` utilizza la velocità desiderata dal veicolo, in funzione delle sue caratteristiche. |
 
 **Organizzazione temporale dei flussi**
-La simulazione è stat suddivisa in quattro periodi, ciascuno caratterizzato da una diversa intensità di traffico:
 
-| Periodo | Intervallo | `period` medio | Intensità media indicativa |
-|---|---:|---:|---:|
-| P1 | 0–120 s | 550 s | Elevata |
-| P2 | 120–300 s | 700 s | Bassa |
-| P3 | 300–420 s | 650 s | Moderata |
-| P4 | 420–600 s | 700 s | Bassa |
+La simulazione è stata suddivisa in quattro periodi, ciascuno caratterizzato da una diversa intensità di traffico. Per ogni periodo sono stati definiti 15 flussi, corrispondenti alle 15 rotte presenti nella rete stradale.
 
-Questa configurazione permette di simulare condizioni di traffico dinamiche: inizialmente il flusso è elevato, poi è più contenuto, diventa moderato nel terzo periodo e diminuisce di nuovo nell'ultimo. La scelta di intensità differenti consente di valutare il comportamento degli agenti in condizioni di carico diverse, comprese quelle potenzialmente critiche.
+| Periodo | Intervallo | `number` per rotta | Veicoli totali | Intensità di traffico |
+|---|---:|---:|---:|---|
+| P1 | 0–120 s | 20 | 300 | Elevata |
+| P2 | 120–300 s | 3 | 45 | Bassa |
+| P3 | 300–420 s | 15 | 225 | Moderata |
+| P4 | 420–600 s | 3 | 45 | Bassa |
+
+Questa configurazione permette di simulare condizioni di traffico variabili nel tempo, alternando una fase iniziale di intensità elevaya, una successiva riduzione del flusso veicolare, una fase intermedia di intensità moderata e una fase finale caratterizzata da traffico basso. In questo modo è possibile analizzare il comportamento della rete stradale in presenza di differenti livelli di domanda di traffico e valutare le variazioni delle condizioni di circolazione durante l'intera simulazione.lare condizioni di traffico dinamiche: inizialmente il flusso è elevato, poi è più contenuto, diventa moderato nel terzo periodo e diminuisce di nuovo nell'ultimo. La scelta di intensità differenti consente di valutare il comportamento degli agenti in condizioni di carico diverse, comprese quelle potenzialmente critiche.
 
 **Come avviene effettivamente la generazione dei veicoli**
 Durante la simulazione, SUMO gestisce autonomamente la generazione dei veicoli sulla base delle definizioni `flow`. Per ciascun flusso:
